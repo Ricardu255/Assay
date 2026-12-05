@@ -615,6 +615,8 @@ class AssayCliTest {
                             "--cases", root.resolve("absent.jsonl").toString(),
                             "--source", "somewhere-else"
                         }));
+        // A missing ASSAY_MODEL is a usage error, not a failed gate.
+        assertEquals(2, AssayCli.run(new String[] {"run", "--use-llm", "--adapter", "io.assay.examples.EchoAdapter"}));
         assertTrue(AssayCli.run(new String[] {"--help"}) == 0);
     }
 

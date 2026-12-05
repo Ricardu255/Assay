@@ -29,6 +29,12 @@ public record EvalCase(
         this(caseId, payload, expected, scenario, Map.of(), "custom");
     }
 
+    /** True when metadata marks this case as critical for release/evolution gates. */
+    public boolean isCritical() {
+        Object value = metadata.get("critical");
+        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
+    }
+
     /** {@code id} and {@code input} are accepted as aliases for {@code case_id} and {@code payload}. */
     public static EvalCase fromDict(Map<String, Object> value, String suite) {
         String caseId = str(value.get("id"));

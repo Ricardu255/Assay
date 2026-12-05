@@ -1,6 +1,7 @@
 package io.assay.metrics;
 
 import io.assay.model.MetricResult;
+import io.assay.support.Errors;
 import io.assay.support.Immutable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -107,14 +108,14 @@ public final class GevalMetric implements Metric {
         try {
             steps = resolveSteps();
         } catch (RuntimeException error) {
-            return MetricResult.error(name, "cannot generate evaluation steps: " + messageOf(error));
+            return MetricResult.error(name, "cannot generate evaluation steps: " + Errors.messageOf(error));
         }
         String evidence = TraceRenderer.render(context.evalCase(), context.trace());
         LlmJudge.Response response;
         try {
             response = judge.evaluate(scoringPrompt(steps.values(), evidence));
         } catch (RuntimeException error) {
-            return MetricResult.error(name, "judge call failed: " + messageOf(error));
+            return MetricResult.error(name, "judge call failed: " + Errors.messageOf(error));
         }
         Double raw = rawScore(response.result());
         if (raw == null) {
@@ -253,10 +254,6 @@ public final class GevalMetric implements Metric {
         return value == null ? "" : String.valueOf(value).trim();
     }
 
-    private static String messageOf(RuntimeException error) {
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
-    }
 
     private record Steps(List<String> values, long inputTokens, long outputTokens, BigDecimal costUsd) {
     }

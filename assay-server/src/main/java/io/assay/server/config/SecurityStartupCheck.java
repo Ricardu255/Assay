@@ -11,9 +11,10 @@ import java.net.UnknownHostException;
 /**
  * Checks at startup whether the HTTP API is unauthenticated and bound beyond loopback.
  *
- * <p>The default configuration keeps the server open for local development, as documented in the
- * README; setting {@code assay.server.fail-on-insecure-binding=true} turns the warning into a
- * startup failure for network-exposed deployments.
+ * <p>Secure by default: the bundled configuration binds to 127.0.0.1 and an unauthenticated
+ * non-loopback binding refuses to start. Network-exposed deployments must configure
+ * {@code assay.server.auth-tokens}, or explicitly opt out with
+ * {@code assay.server.fail-on-insecure-binding=false}.
  */
 @Component
 class SecurityStartupCheck {

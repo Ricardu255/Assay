@@ -69,8 +69,8 @@ class MetricEvaluatorTest {
     }
 
     @Test
-    void aThrowingMetricBecomesAnErrorAndAHardCheck() {
-        Metric throwing = new Metric() {
+    void aThrowingMetricBecomesAnErrorCheckAtTheDeclaredLevel() {
+        Metric throwingSoft = new Metric() {
             @Override
             public String name() {
                 return "boom";
@@ -81,15 +81,34 @@ class MetricEvaluatorTest {
                 throw new IllegalStateException("judge unavailable");
             }
         };
+        Metric throwingHard = new Metric() {
+            @Override
+            public String name() {
+                return "boom-hard";
+            }
+
+            @Override
+            public String defaultLevel() {
+                return "hard";
+            }
+
+            @Override
+            public MetricResult measure(MetricContext context) {
+                throw new IllegalStateException("judge unavailable");
+            }
+        };
 
         MetricEvaluator.Outcome outcome =
-                new MetricEvaluator(List.of(throwing)).evaluate(CASE, TRACE, List.of(TRACE));
+                new MetricEvaluator(List.of(throwingSoft, throwingHard)).evaluate(CASE, TRACE, List.of(TRACE));
 
         assertEquals(MetricStatus.ERROR, outcome.results().get(0).status());
         assertEquals("judge unavailable", outcome.results().get(0).reason());
-        CheckResult check = outcome.checks().get(0);
-        assertEquals("hard", check.level());
-        assertFalse(check.passed());
+        // An infrastructure failure is not a quality verdict: it fails at the declared level so a
+        // soft-configured metric cannot silently drag the hard pass rate down.
+        assertEquals("soft", outcome.checks().get(0).level());
+        assertFalse(outcome.checks().get(0).passed());
+        assertEquals("hard", outcome.checks().get(1).level());
+        assertFalse(outcome.checks().get(1).passed());
     }
 
     @Test

@@ -90,13 +90,8 @@ public final class EvolutionComparison {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("case_id", evalCase.caseId());
         row.put("scenario", evalCase.scenario());
-        row.put("critical", isCritical(evalCase));
+        row.put("critical", evalCase.isCritical());
         return row;
-    }
-
-    private static boolean isCritical(EvalCase evalCase) {
-        Object value = evalCase.metadata().get("critical");
-        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
     }
 
     private static List<Map<String, Object>> failedChecks(Map<String, Object> result) {

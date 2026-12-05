@@ -727,6 +727,7 @@ function multiAgentPanel(payload) {
     return `<section class="panel"><div class="panel-body"><p class="muted">本次运行没有多智能体指标。适配器没有上报模型/工具/subagent/权限拒绝事件。</p></div></section>`;
   }
   const agents = array(multi.agents);
+  const covered = count(multi.cases);
   const metrics = [
     ["总步骤", multi.steps, "Trace 事件数"],
     ["模型调用", multi.model_calls, "model/call_start"],
@@ -736,7 +737,7 @@ function multiAgentPanel(payload) {
     ["最长重复", multi.max_repeated_step, "连续相同 module/action"]
   ];
   return `<section class="panel">
-    <div class="panel-head"><h2>多智能体行为</h2><span class="muted">来自 Trace 的结构性信号</span></div>
+    <div class="panel-head"><h2>多智能体行为</h2><span class="muted">${covered ? `覆盖 ${integer(multi.cases)} 条用例 · ` : ""}来自 Trace 的结构性信号</span></div>
     <div class="panel-body">
       <div class="multi-metrics">${metrics.map(([title, value, note]) => `<div class="multi-metric"><span>${escape(title)}</span><strong>${integer(value)}</strong><small>${escape(note)}</small></div>`).join("")}</div>
       ${agents.length ? `<div class="agent-chips"><span class="muted">参与 Agent</span>${agents.map((agent) => `<span class="agent-chip">${escape(agent)}</span>`).join("")}</div>` : ""}
@@ -821,6 +822,7 @@ function renderCompare(context) {
   const status = String(gate.status || "unknown").toLowerCase();
   const violations = array(gate.violations);
   const regressions = array(payload.regressions);
+  const hasCaseTransitions = AssayUI.caseTransitions(payload).some(({ data }) => Object.keys(data).length);
   const usd = (value) => `$${Number(value).toFixed(6)}`;
   const ms = (value) => decimal(value, " ms");
   const estimatedValue = (row, key, format) => compareValue(row[key], format, true);
@@ -891,8 +893,8 @@ function renderCompare(context) {
     </div>
     <section class="panel section-gap"><div class="panel-head"><h2>门禁结论</h2>${badge(status)}</div><div class="panel-body">${findingRows}</div></section>
     <section class="panel section-gap"><div class="panel-head"><h2>指标对比</h2><span class="muted">${escape(baseline.run_id || "baseline")} → ${escape(candidate.run_id || "candidate")}</span></div><div class="table-wrap"><table><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>变化</th></tr></thead><tbody>${metricRows.join("")}</tbody></table></div></section>
-    ${scenarioRows ? `<section class="panel section-gap"><div class="panel-head"><h2>场景切片</h2><span class="muted">按场景看退化分布</span></div><div class="table-wrap"><table><thead><tr><th>场景</th><th>用例</th><th>基线通过</th><th>候选通过</th><th>变化</th><th>退化</th><th>关键</th></tr></thead><tbody>${scenarioRows}</tbody></table></div></section>` : ""}
-    <section class="panel section-gap"><div class="panel-head"><h2>退化用例</h2><span class="muted">只列基线通过、候选失败</span></div>${regressionRows ? `<div class="table-wrap"><table><thead><tr><th>用例</th><th>级别</th><th>首错步骤</th><th>失败规则</th></tr></thead><tbody>${regressionRows}</tbody></table></div>` : '<div class="panel-body"><p class="muted">没有用例从通过变为失败。</p></div>'}</section>
+    ${scenarioRows ? `<details class="warnings section-gap"><summary>场景明细表（含退化数）</summary><div class="table-wrap"><table><thead><tr><th>场景</th><th>用例</th><th>基线通过</th><th>候选通过</th><th>变化</th><th>退化</th><th>关键</th></tr></thead><tbody>${scenarioRows}</tbody></table></div></details>` : ""}
+    ${!hasCaseTransitions ? `<section class="panel section-gap"><div class="panel-head"><h2>退化用例</h2><span class="muted">只列基线通过、候选失败</span></div>${regressionRows ? `<div class="table-wrap"><table><thead><tr><th>用例</th><th>级别</th><th>首错步骤</th><th>失败规则</th></tr></thead><tbody>${regressionRows}</tbody></table></div>` : '<div class="panel-body"><p class="muted">没有用例从通过变为失败。</p></div>'}</section>` : ""}
     ${ruleRows ? `<section class="panel section-gap"><div class="panel-head"><h2>规则通过率</h2><span class="muted">同一规则在两次运行中的对比</span></div><div class="table-wrap"><table><thead><tr><th>规则</th><th>基线</th><th>候选</th><th>变化</th></tr></thead><tbody>${ruleRows}</tbody></table></div></section>` : ""}
     ${estimateNote}
     <details class="warnings section-gap"><summary>原始 JSON</summary><pre class="raw-data">${json(payload)}</pre></details>`;
@@ -1003,10 +1005,28 @@ function caseTransitionPanels(payload) {
     ${regressions.length ? `<div class="table-wrap"><table><thead><tr><th>数据集</th><th>用例 / 场景</th><th>关键</th><th>首错步骤</th><th>类型</th><th>失败规则</th><th>首处差异</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="panel-body"><p class="muted">没有用例从通过变为失败。</p></div>'}</section>`;
 
   const clusterRows = AssayUI.failureClusters(regressions);
-  const clusterPanel = regressions.length ? `<section class="panel section-gap"><div class="panel-head"><h2>失败聚类</h2><span class="muted">按首错类型与步骤归类</span></div>
-    <div class="table-wrap"><table><thead><tr><th>类型</th><th>模块 / 动作</th><th>回归数</th><th>用例</th></tr></thead><tbody>${clusterRows.map((cluster) => `<tr><td>${badge(cluster.category)}</td><td>${escape([cluster.module, cluster.action].filter(Boolean).join("/") || "—")}</td><td class="number">${cluster.count}</td><td class="muted">${escape(cluster.cases.join("、"))}${cluster.count > cluster.cases.length ? " …" : ""}</td></tr>`).join("")}</tbody></table></div></section>` : "";
+  const clusterItems = clusterRows.slice(0, 8).map((cluster) => ({
+    label: `${labels[cluster.category] || cluster.category} · ${[cluster.module, cluster.action].filter(Boolean).join("/") || "—"}`,
+    value: cluster.count,
+    color: "var(--chart-bad)"
+  }));
+  const stepCounts = new Map();
+  for (const item of regressions) {
+    const first = object(item.first_divergence);
+    const step = number(first.step ?? first.candidate_step);
+    if (step !== null) stepCounts.set(step, (stepCounts.get(step) || 0) + 1);
+  }
+  const stepItems = [...stepCounts.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([step, count]) => ({ label: `第 ${step} 步`, value: count }));
+  const clusterTable = `<div class="table-wrap"><table><thead><tr><th>类型</th><th>模块 / 动作</th><th>回归数</th><th>用例</th></tr></thead><tbody>${clusterRows.map((cluster) => `<tr><td>${badge(cluster.category)}</td><td>${escape([cluster.module, cluster.action].filter(Boolean).join("/") || "—")}</td><td class="number">${cluster.count}</td><td class="muted">${escape(cluster.cases.join("、"))}${cluster.count > cluster.cases.length ? " …" : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  const clusterPanel = regressions.length ? `<section class="panel"><div class="panel-head"><h2>失败聚类</h2><span class="muted">柱长为回归数 · 展开看用例</span></div>
+    <div class="panel-body">${AssayCharts.barChart({ items: clusterItems, format: "number", label: "失败聚类回归数", empty: "没有可归类的回归用例。" })}<details class="cluster-details"><summary>查看 ${clusterRows.length} 类聚类明细</summary>${clusterTable}</details></div></section>` : "";
+  const stepPanel = stepItems.length ? `<section class="panel"><div class="panel-head"><h2>首错步骤分布</h2><span class="muted">回归用例集中出现在第几步</span></div>
+    <div class="panel-body">${AssayCharts.lineChart({ points: stepItems, min: 0, max: Math.max(2, ...stepItems.map((item) => item.value)), format: "number", label: "首错步骤分布", empty: "没有可统计的首错步骤。" })}</div></section>` : "";
+  const diagnosisCharts = clusterPanel || stepPanel ? `<div class="chart-grid section-gap">${clusterPanel}${stepPanel}</div>` : "";
 
-  return summary + regressionPanel + clusterPanel;
+  return summary + diagnosisCharts + regressionPanel;
 }
 
 function renderAuto(context) {
@@ -1021,24 +1041,22 @@ function renderAuto(context) {
       label: labels[name], value: row.counts[name], color: decisionColors[name]
     }))
   }));
-  const decisionSegments = ["accept", "reject", "rollback"]
-    .map((name) => ({ label: labels[name], value: view.decisions[name], color: decisionColors[name] }))
-    .filter((segment) => segment.value > 0);
-  const totalCandidates = view.candidates;
-  const roundPassGroups = view.roundPassRates.map((row) => ({
-    label: row.label,
-    values: [
-      { label: "基线", value: row.baseline, color: "var(--silver)" },
-      { label: "最佳候选", value: row.candidate, color: "var(--teal)" }
-    ]
-  }));
-  const trendPoints = view.roundPassRates.map((row) => ({ label: row.label, value: row.candidate }));
+  const passRateSeries = [
+    {
+      label: "基线",
+      color: "var(--silver)",
+      points: view.roundPassRates.map((row) => ({ label: row.label, value: row.baseline }))
+    },
+    {
+      label: "最佳候选",
+      color: "var(--teal)",
+      points: view.roundPassRates.map((row) => ({ label: row.label, value: row.candidate }))
+    }
+  ];
   return `${detailHeader(context)}<div class="stats">${stat("当前版本", payload.current_version || "—", "沙箱内的候选版本")}${stat("已记录轮次", integer(rounds.length), "展开候选查看完整演化对比")}${stat("诊断 / 生成调用", integer(view.usage.evolver_calls), "按演化器调用计数")}${stat("循环状态", labels[payload.status] || payload.status || "—", "结果保留在工作区")}</div>
     <div class="chart-grid">
-      <section class="panel"><div class="panel-head"><h2>候选决策</h2><span class="muted">所有轮次</span></div><div class="panel-body">${AssayCharts.donut({ segments: decisionSegments, centerValue: totalCandidates, centerLabel: "个候选", label: "候选决策分布", empty: "还没有候选决策。" })}</div></section>
-      <section class="panel"><div class="panel-head"><h2>每轮决策</h2><span class="muted">接受 / 拒绝 / 回退</span></div><div class="panel-body">${AssayCharts.groupedBar({ groups: roundDecisionGroups, format: "number", label: "每轮候选决策", legend: ["accept", "reject", "rollback"].map((name) => ({ label: labels[name], color: decisionColors[name] })), empty: "还没有完成的轮次。" })}</div></section>
-      <section class="panel"><div class="panel-head"><h2>每轮最佳候选通过率</h2><span class="muted">改善集 · 基线 vs 候选</span></div><div class="panel-body">${AssayCharts.groupedBar({ groups: roundPassGroups, max: 1, format: "percent", label: "每轮最佳候选通过率", legend: [{ label: "基线", color: "var(--silver)" }, { label: "最佳候选", color: "var(--teal)" }], empty: "没有可比较的候选。" })}</div></section>
-      <section class="panel"><div class="panel-head"><h2>轮次趋势</h2><span class="muted">最佳候选硬门禁通过率</span></div><div class="panel-body">${AssayCharts.lineChart({ points: trendPoints, min: 0, max: 1, format: "percent", label: "每轮最佳候选通过率", empty: "还没有轮次数据。" })}</div></section>
+      <section class="panel"><div class="panel-head"><h2>每轮决策</h2><span class="muted">共 ${integer(view.candidates)} 个候选 · 接受 / 拒绝 / 回退</span></div><div class="panel-body">${AssayCharts.groupedBar({ groups: roundDecisionGroups, format: "number", label: "每轮候选决策", legend: ["accept", "reject", "rollback"].map((name) => ({ label: labels[name], color: decisionColors[name] })), empty: "还没有完成的轮次。" })}</div></section>
+      <section class="panel"><div class="panel-head"><h2>通过率趋势</h2><span class="muted">改善集 · 基线 vs 最佳候选</span></div><div class="panel-body">${AssayCharts.lineChart({ series: passRateSeries, min: 0, max: 1, format: "percent", label: "每轮基线 vs 最佳候选通过率", empty: "还没有轮次数据。" })}</div></section>
     </div>
     ${payload.error ? `<div class="error-box">${escape(payload.error)}</div>` : ""}
     ${rounds.map((round, roundIndex) => `<section class="panel round"><div class="panel-head"><h2>第 ${escape(round.round || roundIndex + 1)} 轮</h2><span class="count-chip">${array(round.candidates).length} 个候选</span></div><div class="panel-body"><p class="round-note">${escape(object(round.diagnosis).summary || "没有诊断说明")}</p>

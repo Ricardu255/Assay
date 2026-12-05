@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The four evaluation layers.
@@ -423,7 +424,9 @@ public final class Rules {
         String lastAction = null;
         int current = 0;
         for (TraceEvent event : events) {
-            boolean same = event.module().equals(lastModule) && event.action().equals(lastAction);
+            // module/action are nullable adapter inputs; a null here must not fail the whole case.
+            boolean same = Objects.equals(event.module(), lastModule)
+                    && Objects.equals(event.action(), lastAction);
             current = same ? current + 1 : 1;
             if (current > longest) {
                 longest = current;

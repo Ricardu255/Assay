@@ -1,6 +1,7 @@
 package io.assay.rules;
 
 import io.assay.model.Rule;
+import io.assay.model.Values;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -136,11 +137,7 @@ public final class RuleConfig {
     }
 
     private static String text(Map<String, Object> map, String key, String fallback) {
-        Object value = map.getOrDefault(key, fallback);
-        if (!(value instanceof String text) || text.isBlank()) {
-            throw new IllegalArgumentException(key + " must be a non-empty string");
-        }
-        return text;
+        return Values.string(map, key, fallback);
     }
 
     private static String path(Map<String, Object> map, String key, String fallback) {

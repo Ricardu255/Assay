@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.assay.engine.EvaluationEngine;
+import io.assay.engine.EvaluationSettings;
 import io.assay.model.EvalCase;
 import io.assay.model.NormalizedTrace;
 import io.assay.model.ProjectAdapter;
@@ -27,7 +28,14 @@ class MicrometerEvaluationListenerTest {
 
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             Map<String, Object> summary = new EvaluationEngine(
-                            adapter(), store, null, 1, 0, 30, false, null, listener)
+                            adapter(),
+                            store,
+                            null,
+                            EvaluationSettings.builder()
+                                    .workers(1)
+                                    .timeoutSeconds(30)
+                                    .listener(listener)
+                                    .build())
                     .runSuite(cases(), "suite", "online", "metrics-run", false);
 
             assertEquals(2, summary.get("case_count"));

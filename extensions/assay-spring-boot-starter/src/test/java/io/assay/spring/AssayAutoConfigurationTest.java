@@ -64,7 +64,7 @@ class AssayAutoConfigurationTest {
         AtomicInteger finished = new AtomicInteger();
         EvaluationListener listener = new EvaluationListener() {
             @Override
-            public void onCaseStarted(EvalCase evalCase) {
+            public void onCaseStarted(String runId, EvalCase evalCase) {
                 started.incrementAndGet();
             }
 

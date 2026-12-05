@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.UUID;
 
 /** Stable case-identity helpers used by resume, dataset hashing, and run ids. */
 final class RunIdentity {
@@ -68,6 +67,6 @@ final class RunIdentity {
     }
 
     static String shortId() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        return io.assay.support.Ids.shortId();
     }
 }

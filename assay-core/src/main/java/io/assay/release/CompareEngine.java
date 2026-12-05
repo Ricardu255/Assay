@@ -161,7 +161,7 @@ public final class CompareEngine {
             slice.candidatePasses += candidatePass ? 1 : 0;
             if (baselinePass && !candidatePass) {
                 slice.regressions++;
-                if (isCritical(evalCase)) {
+                if (evalCase.isCritical()) {
                     slice.criticalRegressions++;
                 }
             }
@@ -245,11 +245,6 @@ public final class CompareEngine {
             }
         }
         return byCase;
-    }
-
-    private static boolean isCritical(EvalCase evalCase) {
-        Object value = evalCase.metadata().get("critical");
-        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
     }
 
     private static double rate(int passes, int total) {

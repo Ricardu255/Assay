@@ -31,7 +31,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -641,7 +640,7 @@ public final class AutoEvolutionLoop {
     }
 
     private static String shortId() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        return io.assay.support.Ids.shortId();
     }
 
     private static Map<String, String> stringMap(Object value) {

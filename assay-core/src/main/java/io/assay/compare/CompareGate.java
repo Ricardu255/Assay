@@ -40,6 +40,12 @@ public record CompareGate(
         boolean useEstimatedMetrics)
         implements Jsonable {
 
+    /**
+     * Absorbs binary floating-point representation error so decimal thresholds behave as written
+     * (0.9 - 0.87 is 0.030000000000000027, not 0.03); matches the convention in BudgetLedger.
+     */
+    private static final double METRIC_EPSILON = 1e-12;
+
     private static final Set<String> ALLOWED_KEYS = Set.of(
             "minimum_samples",
             "minimum_hard_pass_rate",
@@ -266,7 +272,7 @@ public record CompareGate(
         Double baselinePassRate = number(baselineMetrics.get("hard_pass_rate"));
         if (maximumHardPassRateDrop != null && baselinePassRate != null && passRate != null) {
             double drop = baselinePassRate - passRate;
-            if (drop > maximumHardPassRateDrop) {
+            if (drop > maximumHardPassRateDrop + METRIC_EPSILON) {
                 violations.add(block(
                         "maximum_hard_pass_rate_drop",
                         drop,
@@ -283,7 +289,7 @@ public record CompareGate(
                     null,
                     minimumHardPassRate,
                     "Candidate hard pass rate is unavailable."));
-        } else if (passRate < minimumHardPassRate) {
+        } else if (passRate + METRIC_EPSILON < minimumHardPassRate) {
             violations.add(block(
                     "minimum_hard_pass_rate",
                     passRate,
@@ -376,7 +382,7 @@ public record CompareGate(
                         null,
                         entry.getValue(),
                         "Rule `" + entry.getKey() + "` has no evaluated samples."));
-            } else if (ruleRate < entry.getValue()) {
+            } else if (ruleRate + METRIC_EPSILON < entry.getValue()) {
                 violations.add(block(
                         "minimum_rule_pass_rates",
                         ruleRate,
@@ -397,14 +403,14 @@ public record CompareGate(
             return;
         }
         if (actual != null) {
-            if (actual > threshold) {
+            if (actual > threshold + METRIC_EPSILON) {
                 violations.add(violation(
                         rule, actual, threshold, label + " is above the configured threshold."));
             }
             return;
         }
         if (estimated != null) {
-            if (estimated > threshold) {
+            if (estimated > threshold + METRIC_EPSILON) {
                 violations.add(new GateViolation(
                         rule,
                         severity(rule),

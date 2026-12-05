@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Builds on both supported platforms, runs the whole test suite, and then exercises the
@@ -100,6 +101,13 @@ jobs:
       - name: Build container image
         if: runner.os == 'Linux'
         run: docker build -t assay:ci .
+      - name: Run the container once with default paths
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm assay:ci run \
+            --adapter io.assay.examples.EchoAdapter \
+            --suite smoke \
+            --cases examples/cases.example.jsonl
       - name: Exercise first-error diagnosis
         shell: bash
         run: |

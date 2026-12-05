@@ -33,7 +33,7 @@ class EvaluationListenerTest {
             }
 
             @Override
-            public void onCaseStarted(EvalCase evalCase) {
+            public void onCaseStarted(String runId, EvalCase evalCase) {
                 events.add("case-start:" + evalCase.caseId());
             }
 
@@ -43,7 +43,7 @@ class EvaluationListenerTest {
             }
 
             @Override
-            public void onBatchSaved(int count, long durationNanos) {
+            public void onBatchSaved(String runId, int count, long durationNanos) {
                 events.add("batch:" + count);
             }
 
@@ -54,8 +54,7 @@ class EvaluationListenerTest {
         };
 
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
-            Map<String, Object> summary = new EvaluationEngine(
-                            adapter(), store, null, 1, 0, 30, false, null, listener)
+            Map<String, Object> summary = engine(store, null, false, listener)
                     .runSuite(cases(), "suite", "online", "listener-run", false);
 
             assertEquals(2, summary.get("case_count"));
@@ -79,7 +78,7 @@ class EvaluationListenerTest {
             }
 
             @Override
-            public void onCaseStarted(EvalCase evalCase) {
+            public void onCaseStarted(String runId, EvalCase evalCase) {
                 throw new IllegalStateException("metrics backend down");
             }
 
@@ -89,7 +88,7 @@ class EvaluationListenerTest {
             }
 
             @Override
-            public void onBatchSaved(int count, long durationNanos) {
+            public void onBatchSaved(String runId, int count, long durationNanos) {
                 throw new IllegalStateException("metrics backend down");
             }
 
@@ -100,8 +99,7 @@ class EvaluationListenerTest {
         };
 
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
-            Map<String, Object> summary = new EvaluationEngine(
-                            adapter(), store, null, 1, 0, 30, false, null, broken)
+            Map<String, Object> summary = engine(store, null, false, broken)
                     .runSuite(cases(), "suite", "online", "broken-listener", false);
 
             assertEquals(2, summary.get("case_count"));
@@ -131,16 +129,7 @@ class EvaluationListenerTest {
         };
 
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
-            new EvaluationEngine(
-                            adapter(),
-                            store,
-                            (evalCase, traces, checks, collectFewShot) -> Map.of("summary", "ok"),
-                            1,
-                            0,
-                            30,
-                            true,
-                            null,
-                            listener)
+            engine(store, (evalCase, traces, checks, collectFewShot) -> Map.of("summary", "ok"), true, listener)
                     .runSuite(List.of(cases().get(0)), "suite", "online", "stage-run", false);
         }
 
@@ -191,11 +180,25 @@ class EvaluationListenerTest {
 
             assertThrows(
                     IllegalStateException.class,
-                    () -> new EvaluationEngine(adapter(), failing, null, 1, 0, 30, false, null, listener)
+                    () -> engine(failing, null, false, listener)
                             .runSuite(cases(), "suite", "online", "failed-listener", false));
         }
 
         assertEquals(List.of("started", "failed"), events);
+    }
+
+    private static EvaluationEngine engine(
+            Results store, LlmReviewer reviewer, boolean collectFewShot, EvaluationListener listener) {
+        return new EvaluationEngine(
+                adapter(),
+                store,
+                reviewer,
+                EvaluationSettings.builder()
+                        .workers(1)
+                        .timeoutSeconds(30)
+                        .collectFewShot(collectFewShot)
+                        .listener(listener)
+                        .build());
     }
 
     private static ProjectAdapter adapter() {

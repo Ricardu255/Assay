@@ -1,7 +1,9 @@
 package io.assay.engine;
 
 import io.assay.model.EvaluationBudget;
+import io.assay.model.MetricResult;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -155,6 +157,29 @@ public final class BudgetLedger {
         metricCalls++;
         updateOverrun();
         markExhaustedWhenSpentOut();
+    }
+
+    /**
+     * Charges the usage of every metric row that was actually executed.
+     *
+     * <p>Cached rows and rows without reported tokens are skipped; they did not spend budget on a
+     * provider call. This keeps the metric-charging rule identical at every call site.
+     *
+     * @param results metric rows produced for one case
+     */
+    public synchronized void chargeMetrics(List<MetricResult> results) {
+        if (!enabled()) {
+            return;
+        }
+        for (MetricResult result : results) {
+            if (result.cached() || (result.inputTokens() == 0 && result.outputTokens() == 0)) {
+                continue;
+            }
+            chargeMetrics(
+                    result.inputTokens(),
+                    result.outputTokens(),
+                    result.costUsd() == null ? null : result.costUsd().doubleValue());
+        }
     }
 
     public synchronized boolean exhausted() {

@@ -377,13 +377,11 @@ class EvolutionTest {
                     adapter("2", true, false),
                     store,
                     null,
-                    1,
-                    0,
-                    30,
-                    false,
-                    null,
-                    EvaluationListener.NOOP,
-                    new EvaluationBudget(1, null, 0, 0));
+                    EvaluationSettings.builder()
+                            .workers(1)
+                            .timeoutSeconds(30)
+                            .budget(new EvaluationBudget(1, null, 0, 0))
+                            .build());
             result = new EvolutionEngine(baseline, candidate, qualityPolicy())
                     .run(change(), evolutionCases(), "online", "budget-rollback", false);
         }

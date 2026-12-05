@@ -405,6 +405,17 @@ test("Charts escape labels, render empty states and keep accessible labels", () 
   assert.match(line, /10-01/);
   assert.match(line, /10-03/);
   assert.match(line, /50.0%/);
+  const multiLine = charts.lineChart({
+    series: [
+      { label: "基线", color: "var(--silver)", points: [{ label: "第 1 轮", value: 0.5 }, { label: "第 2 轮", value: 0.6 }] },
+      { label: "最佳候选", color: "var(--teal)", points: [{ label: "第 1 轮", value: 0.7 }, { label: "第 2 轮", value: null }] }
+    ],
+    min: 0, max: 1, format: "percent"
+  });
+  assert.match(multiLine, /基线/);
+  assert.match(multiLine, /最佳候选/);
+  assert.match(multiLine, /70.0%/);
+  assert.equal((multiLine.match(/trend-line/g) || []).length, 2);
   const stacked = charts.stackedBar({ segments: [{ label: "回归", value: 2 }, { label: "稳定", value: 8 }] });
   assert.match(stacked, /stacked-track/);
   assert.match(stacked, /20.00%/);

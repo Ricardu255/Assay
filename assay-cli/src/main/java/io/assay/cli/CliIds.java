@@ -10,7 +10,7 @@ final class CliIds {
     }
 
     static String shortId() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        return io.assay.support.Ids.shortId();
     }
 
     /** Stable 12-hex-character id derived from an idempotency key, not from wall-clock state. */

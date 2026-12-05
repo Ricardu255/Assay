@@ -37,12 +37,15 @@ COPY assay-examples/src ./assay-examples/src
 RUN mvn -q -DskipTests -pl :assay -am package
 
 FROM eclipse-temurin:17-jre
-WORKDIR /app
 RUN useradd --system --uid 10001 --create-home assay
+# Run from the user's home so the default relative --store/--output paths (.assay/...)
+# are writable by the non-root user.
+WORKDIR /home/assay/app
 
-COPY --from=build /workspace/app/target/assay.jar ./assay.jar
-COPY examples ./examples
+COPY --from=build --chown=assay:assay /workspace/app/target/assay.jar ./assay.jar
+COPY --chown=assay:assay examples ./examples
+RUN chown assay:assay .
 
 USER 10001
-ENTRYPOINT ["java", "-jar", "assay.jar"]
+ENTRYPOINT ["java", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-jar", "assay.jar"]
 CMD ["--help"]

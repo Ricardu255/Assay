@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
@@ -31,12 +32,15 @@ public final class AtomicFiles {
     }
 
     public static void writeText(Path path, String content) {
+        // A unique sibling name: two concurrent writers sharing "<name>.tmp" would move each
+        // other's half-written file under the same target.
+        Path temporary =
+                path.resolveSibling(path.getFileName() + "." + UUID.randomUUID() + ".tmp");
         try {
             Path parent = path.getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
             Files.writeString(
                     temporary,
                     content,
@@ -50,11 +54,21 @@ public final class AtomicFiles {
                         path,
                         StandardCopyOption.REPLACE_EXISTING,
                         StandardCopyOption.ATOMIC_MOVE);
+                temporary = null;
             } catch (IOException unsupportedAtomicMove) {
                 Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+                temporary = null;
             }
         } catch (IOException error) {
             throw new UncheckedIOException(error);
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException ignored) {
+                    // The write failure is the one to report.
+                }
+            }
         }
     }
 

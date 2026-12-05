@@ -10,9 +10,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -93,19 +91,14 @@ public final class JobRunQueue implements AutoCloseable {
         }
     }
 
-    /** Submits a run as a durable job; returns the API representation of the queued run. */
-    public Map<String, Object> submit(RunSpec spec, String idempotencyKey) {
+    /** Submits a run as a durable job; returns the queued run's durable identity. */
+    public QueuedRun submit(RunSpec spec, String idempotencyKey) {
         Objects.requireNonNull(spec, "spec");
         if (spec.runId() == null) {
             throw new IllegalArgumentException("run_id is required before a run can be queued");
         }
         Job job = jobs.submit(idempotencyKey, RunJobs.payload(spec), maxAttempts);
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("run_id", spec.runId());
-        body.put("job_id", job.id());
-        body.put("status", RunJobs.status(job.status()));
-        body.put("status_url", "/api/runs/" + spec.runId());
-        return body;
+        return new QueuedRun(spec.runId(), job.id(), job.status());
     }
 
     /** Finds the job that owns a run id, so a queued run can be reported before it starts. */
@@ -202,7 +195,13 @@ public final class JobRunQueue implements AutoCloseable {
                 RunExecution execution = runner.run(spec, options, store, outputDir);
                 writeSummary(execution);
             }
-            jobs.succeed(jobId, workerId);
+            // Mirror the CLI worker: a cancellation requested before the run finished wins over the
+            // success, so a cancelled job can never report SUCCEEDED through a finish-line race.
+            if (cancelled.get() || jobs.isCancelRequested(jobId)) {
+                jobs.finish(jobId, workerId, JobStatus.CANCELLED, "cancelled");
+            } else {
+                jobs.succeed(jobId, workerId);
+            }
         } catch (RuntimeException failure) {
             if (cancelled.get() || jobs.isCancelRequested(jobId)) {
                 jobs.finish(jobId, workerId, JobStatus.CANCELLED, "cancelled");

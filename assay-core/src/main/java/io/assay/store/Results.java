@@ -3,8 +3,12 @@ package io.assay.store;
 import io.assay.model.CaseResult;
 import io.assay.model.CheckResult;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The persistence surface the evaluation, evolution, and CLI layers depend on.
@@ -86,4 +90,70 @@ public interface Results extends AutoCloseable {
 
     @Override
     void close();
+
+    /**
+     * Strips the metadata fields that legitimately change across a resume, so the resume identity
+     * check compares only configuration a caller actually chose.
+     *
+     * <p>{@code case_count} is refreshed on every append, and {@code dataset_hash} changes when
+     * append-only resume adds cases; the per-case manifest is the authoritative check for changed
+     * content. Shared by every backend so the identity semantics cannot drift between them.
+     */
+    static Map<String, Object> metadataWithoutDerivedFields(Map<String, Object> metadata) {
+        Map<String, Object> result = new LinkedHashMap<>(metadata);
+        result.remove("case_count");
+        result.remove("dataset_hash");
+        return result;
+    }
+
+    /**
+     * Validates a stored per-case manifest against the incoming one and returns the append-only
+     * merged manifest.
+     *
+     * <p>A legacy run (cases but no manifest) cannot be resumed safely, and a case that vanished
+     * from or changed in the incoming dataset must stop the resume instead of mixing identities.
+     * Shared by every backend so those semantics cannot drift between them.
+     *
+     * @param stored persisted case ids to content hashes; empty for a run without a manifest
+     * @param savedCount number of case results already persisted for the run
+     * @param caseManifest the incoming run's case identities
+     * @return stored entries plus any new case ids from {@code caseManifest}
+     * @throws IllegalArgumentException when the stored manifest cannot be reconciled
+     */
+    static Map<String, String> reconcileResumeManifest(
+            Map<String, String> stored, int savedCount, Map<String, String> caseManifest) {
+        if (stored.isEmpty() && savedCount > 0) {
+            throw new IllegalArgumentException("cannot safely resume a legacy run without case identities");
+        }
+        List<String> missing = new ArrayList<>();
+        for (String caseId : stored.keySet()) {
+            if (!caseManifest.containsKey(caseId)) {
+                missing.add(caseId);
+            }
+        }
+        List<String> changed = new ArrayList<>();
+        for (Map.Entry<String, String> entry : stored.entrySet()) {
+            if (caseManifest.containsKey(entry.getKey())
+                    && !caseManifest.get(entry.getKey()).equals(entry.getValue())) {
+                changed.add(entry.getKey());
+            }
+        }
+        missing.sort(Comparator.naturalOrder());
+        changed.sort(Comparator.naturalOrder());
+        if (!missing.isEmpty() || !changed.isEmpty()) {
+            List<String> details = new ArrayList<>();
+            if (!missing.isEmpty()) {
+                details.add("missing case_id: " + String.join(", ", missing));
+            }
+            if (!changed.isEmpty()) {
+                details.add("changed case_id: " + String.join(", ", changed));
+            }
+            throw new IllegalArgumentException("resume dataset changed; " + String.join("; ", details));
+        }
+        Map<String, String> merged = new TreeMap<>(stored);
+        for (Map.Entry<String, String> entry : caseManifest.entrySet()) {
+            merged.putIfAbsent(entry.getKey(), entry.getValue());
+        }
+        return merged;
+    }
 }

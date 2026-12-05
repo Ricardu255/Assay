@@ -2,6 +2,7 @@ package io.assay.spring;
 
 import io.assay.engine.EvaluationEngine;
 import io.assay.engine.EvaluationListener;
+import io.assay.engine.EvaluationSettings;
 import io.assay.model.ProjectAdapter;
 import io.assay.store.Results;
 import io.assay.store.file.ResultStore;
@@ -55,15 +56,14 @@ public class AssayAutoConfiguration {
             Results results,
             AssayProperties properties,
             ObjectProvider<EvaluationListener> listener) {
-        return new EvaluationEngine(
-                adapter,
-                results,
-                null,
-                properties.getWorkers(),
-                properties.getRetries(),
-                properties.getTimeoutSeconds(),
-                properties.isCollectFewShot(),
-                properties.getRunIdentity(),
-                listener.getIfAvailable(() -> EvaluationListener.NOOP));
+        EvaluationSettings settings = EvaluationSettings.builder()
+                .workers(properties.getWorkers())
+                .retries(properties.getRetries())
+                .timeoutSeconds(properties.getTimeoutSeconds())
+                .collectFewShot(properties.isCollectFewShot())
+                .runIdentity(properties.getRunIdentity())
+                .listener(listener.getIfAvailable(() -> EvaluationListener.NOOP))
+                .build();
+        return new EvaluationEngine(adapter, results, null, settings);
     }
 }

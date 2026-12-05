@@ -182,7 +182,7 @@ final class RunOrchestrator {
             }
             for (Object rawMetric : Values.asList(result.get("metrics"))) {
                 try {
-                    chargeMetricUsage(ledger, List.of(MetricResult.fromJson(Values.asMap(rawMetric))));
+                    ledger.chargeMetrics(List.of(MetricResult.fromJson(Values.asMap(rawMetric))));
                 } catch (RuntimeException malformed) {
                     // An older result without a readable metric row must not block a resume.
                 }
@@ -213,21 +213,6 @@ final class RunOrchestrator {
                     error,
                     Map.of("count", batch.size()));
             throw error;
-        }
-    }
-
-    private static void chargeMetricUsage(BudgetLedger ledger, List<MetricResult> results) {
-        if (!ledger.enabled()) {
-            return;
-        }
-        for (MetricResult result : results) {
-            if (result.cached() || (result.inputTokens() == 0 && result.outputTokens() == 0)) {
-                continue;
-            }
-            ledger.chargeMetrics(
-                    result.inputTokens(),
-                    result.outputTokens(),
-                    result.costUsd() == null ? null : result.costUsd().doubleValue());
         }
     }
 
@@ -305,9 +290,8 @@ final class RunOrchestrator {
                 batch.add(result);
             }
         } catch (ExecutionException error) {
-            if (error.getCause() instanceof BudgetExhaustedException) {
+            if (error.getCause() instanceof CircuitOpenException) {
                 work.skippedCases++;
-                work.budgetExhausted = true;
             } else {
                 throw new IllegalStateException("evaluation worker failed", error.getCause());
             }

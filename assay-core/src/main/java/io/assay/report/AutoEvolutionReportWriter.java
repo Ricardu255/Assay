@@ -31,13 +31,13 @@ final class AutoEvolutionReportWriter {
         report.add("- Elapsed: " + usage.getOrDefault("elapsed_seconds", 0) + " seconds");
         report.add("- Evolver calls: " + usage.getOrDefault("evolver_calls", 0));
         report.add("- Retryable evolver responses: " + usage.getOrDefault("evolver_retries", 0));
+        if (result.get("error") != null) {
+            report.add("- Failed phase: `" + result.getOrDefault("failed_phase", "unknown") + "`");
+            report.add("- Error: `" + result.get("error") + "`");
+        }
         report.add("");
         report.add("## Rounds");
         report.add("");
-        if (result.get("error") != null) {
-            report.add(7, "- Failed phase: `" + result.getOrDefault("failed_phase", "unknown") + "`");
-            report.add(8, "- Error: `" + result.get("error") + "`");
-        }
         for (Object rawRound : asList(result.get("rounds"))) {
             Map<String, Object> round = asMap(rawRound);
             report.add("### Round " + round.get("round") + " " + DASH + " "

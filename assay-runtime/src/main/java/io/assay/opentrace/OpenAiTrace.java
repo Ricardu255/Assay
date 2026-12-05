@@ -13,7 +13,6 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -119,7 +118,7 @@ public final class OpenAiTrace {
                 outputs.add(new SpanOutput(OUTPUT_PRIORITY.getOrDefault(spanType, 1), index, output));
             }
 
-            if (truthy(item.get("error")) || statusIsError(item.get("status"))) {
+            if (Values.truthy(item.get("error")) || statusIsError(item.get("status"))) {
                 continue;
             }
             if (tokenSpans.contains(item)) {
@@ -258,7 +257,7 @@ public final class OpenAiTrace {
     }
 
     private static String traceId(Map<String, Object> item) {
-        return textOf(firstTruthy(item.get("trace_id"), item.get("traceId"), "")).strip();
+        return Values.pythonText(Values.firstTruthy(item.get("trace_id"), item.get("traceId"), "")).strip();
     }
 
     private static Map<String, Object> spanData(Map<String, Object> item) {
@@ -271,20 +270,20 @@ public final class OpenAiTrace {
 
     private static String spanType(Map<String, Object> item) {
         Map<String, Object> data = spanData(item);
-        if (truthy(data.get("type"))) {
-            return textOf(data.get("type")).toLowerCase(Locale.ROOT);
+        if (Values.truthy(data.get("type"))) {
+            return Values.pythonText(data.get("type")).toLowerCase(Locale.ROOT);
         }
         Map<String, Object> attributes = attributes(item);
-        Object value = firstTruthy(
+        Object value = Values.firstTruthy(
                 attributes.get("inference.observation_kind"),
                 attributes.get("openinference.span.kind"));
-        String kind = textOf(value).toUpperCase(Locale.ROOT);
+        String kind = Values.pythonText(value).toUpperCase(Locale.ROOT);
         return SPAN_KINDS.getOrDefault(kind, "custom");
     }
 
     private static String spanName(Map<String, Object> item, String spanType) {
         Map<String, Object> attributes = attributes(item);
-        return textOf(firstTruthy(
+        return Values.pythonText(Values.firstTruthy(
                 spanData(item).get("name"),
                 item.get("name"),
                 attributes.get("sdk.span.name"),
@@ -317,14 +316,14 @@ public final class OpenAiTrace {
             if (asMap(error).isEmpty()) {
                 return null;
             }
-            return textOf(firstTruthy(asMap(error).get("message"), "OpenAI span failed"));
+            return Values.pythonText(Values.firstTruthy(asMap(error).get("message"), "OpenAI span failed"));
         }
-        if (truthy(error)) {
-            return textOf(error);
+        if (Values.truthy(error)) {
+            return Values.pythonText(error);
         }
         Object status = item.get("status");
         if (status instanceof Map<?, ?> && statusIsError(status)) {
-            return textOf(firstTruthy(asMap(status).get("message"), "OpenAI span failed"));
+            return Values.pythonText(Values.firstTruthy(asMap(status).get("message"), "OpenAI span failed"));
         }
         return null;
     }
@@ -334,7 +333,9 @@ public final class OpenAiTrace {
             return false;
         }
         Map<String, Object> map = asMap(status);
-        String code = textOf(firstTruthy(map.get("code"), map.get("status"), "")).toUpperCase(Locale.ROOT);
+        String code =
+                Values.pythonText(Values.firstTruthy(map.get("code"), map.get("status"), ""))
+                        .toUpperCase(Locale.ROOT);
         return code.contains("ERROR") || code.equals("FAILED") || code.equals("FAILURE");
     }
 
@@ -363,7 +364,7 @@ public final class OpenAiTrace {
         if (value == null) {
             return null;
         }
-        String text = textOf(value).strip().replace(" T", "T");
+        String text = Values.pythonText(value).strip().replace(" T", "T");
         if (text.isEmpty()) {
             return null;
         }
@@ -484,53 +485,6 @@ public final class OpenAiTrace {
 
     private static Object getOr(Map<String, Object> map, String key, Object fallback) {
         return map.containsKey(key) ? map.get(key) : fallback;
-    }
-
-    /** The first truthy operand, or the last one when none is truthy. */
-    private static Object firstTruthy(Object... values) {
-        if (values.length == 0) {
-            return null;
-        }
-        for (Object value : values) {
-            if (truthy(value)) {
-                return value;
-            }
-        }
-        return values[values.length - 1];
-    }
-
-    /** Truthiness over the JSON-shaped value set. */
-    private static boolean truthy(Object value) {
-        if (value == null) {
-            return false;
-        }
-        if (value instanceof Boolean flag) {
-            return flag;
-        }
-        if (value instanceof String text) {
-            return !text.isEmpty();
-        }
-        if (value instanceof Number number) {
-            return number.doubleValue() != 0;
-        }
-        if (value instanceof Map<?, ?> map) {
-            return !map.isEmpty();
-        }
-        if (value instanceof Collection<?> collection) {
-            return !collection.isEmpty();
-        }
-        return true;
-    }
-
-    /** Renders a value as text. */
-    private static String textOf(Object value) {
-        if (value == null) {
-            return "None";
-        }
-        if (value instanceof Boolean flag) {
-            return flag ? "True" : "False";
-        }
-        return String.valueOf(value);
     }
 
     private static Map<String, Object> asMap(Object value) {

@@ -32,7 +32,7 @@ public final class MicrometerEvaluationListener implements EvaluationListener {
     }
 
     @Override
-    public void onCaseStarted(EvalCase evalCase) {
+    public void onCaseStarted(String runId, EvalCase evalCase) {
         caseStarts.set(System.nanoTime());
     }
 
@@ -65,7 +65,7 @@ public final class MicrometerEvaluationListener implements EvaluationListener {
     }
 
     @Override
-    public void onBatchSaved(int count, long durationNanos) {
+    public void onBatchSaved(String runId, int count, long durationNanos) {
         registry.counter("assay.batches").increment();
         registry.summary("assay.batch.size").record(count);
         registry.timer("assay.store.append").record(Duration.ofNanos(Math.max(0, durationNanos)));

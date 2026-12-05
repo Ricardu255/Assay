@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.UUID;
 import javax.sql.DataSource;
 
 /**
@@ -96,30 +97,56 @@ public final class JdbcResultStore implements Results {
         }
     }
 
+    /**
+     * A lock whose {@code acquired_at} heartbeat is older than this belongs to a dead process; the
+     * heartbeat refreshes every {@link JdbcRunLock#REFRESH_SECONDS}, so several missed beats are
+     * required before a live lock could ever look stale.
+     */
+    private static final long LOCK_STALE_AFTER_SECONDS = 60;
+
     @Override
     public RunLock lockRun(String runId) {
         String safe = Names.safeName(runId, "run_id");
-        Connection connection = null;
-        try {
-            connection = connections.open();
-            connection.setAutoCommit(false);
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "insert into assay_lock(run_id, acquired_at) values (?, ?)")) {
-                insert.setString(1, safe);
-                insert.setTimestamp(2, Timestamp.from(Instant.now()));
-                insert.executeUpdate();
+        String holderId = UUID.randomUUID().toString();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Connection connection = null;
+            try {
+                connection = connections.open();
+                connection.setAutoCommit(false);
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "insert into assay_lock(run_id, acquired_at, holder_id) values (?, ?, ?)")) {
+                    insert.setString(1, safe);
+                    insert.setTimestamp(2, Timestamp.from(Instant.now()));
+                    insert.setString(3, holderId);
+                    insert.executeUpdate();
+                }
+                connection.commit();
+                return new JdbcRunLock(connection, safe, holderId);
+            } catch (SQLIntegrityConstraintViolationException busy) {
+                JdbcSupport.closeQuietly(connection);
+                reclaimStaleLock(safe);
+            } catch (SQLException error) {
+                JdbcSupport.closeQuietly(connection);
+                if ("23505".equals(error.getSQLState()) || "23000".equals(error.getSQLState())) {
+                    reclaimStaleLock(safe);
+                } else {
+                    throw new IllegalStateException("cannot acquire run lock: " + runId, error);
+                }
             }
-            connection.commit();
-            return new JdbcRunLock(connection, safe);
-        } catch (SQLIntegrityConstraintViolationException busy) {
-            JdbcSupport.closeQuietly(connection);
-            throw new IllegalStateException("already running: evaluation run " + runId);
+        }
+        throw new IllegalStateException("already running: evaluation run " + runId);
+    }
+
+    /** Deletes the lock row when it is provably stale; returns whether a takeover became possible. */
+    private boolean reclaimStaleLock(String safe) {
+        try (Connection connection = connections.open();
+                PreparedStatement delete = connection.prepareStatement(
+                        "delete from assay_lock where run_id = ? and acquired_at < ?")) {
+            delete.setString(1, safe);
+            delete.setTimestamp(2, Timestamp.from(Instant.now().minusSeconds(LOCK_STALE_AFTER_SECONDS)));
+            return delete.executeUpdate() > 0;
         } catch (SQLException error) {
-            JdbcSupport.closeQuietly(connection);
-            if ("23505".equals(error.getSQLState()) || "23000".equals(error.getSQLState())) {
-                throw new IllegalStateException("already running: evaluation run " + runId);
-            }
-            throw new IllegalStateException("cannot acquire run lock: " + runId, error);
+            return false;
         }
     }
 

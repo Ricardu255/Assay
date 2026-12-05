@@ -133,8 +133,9 @@ public final class ResultStore implements Results {
                 if (!Objects.equals(existing.get("adapter"), adapter)
                         || !Objects.equals(existing.get("suite"), suite)
                         || !Objects.equals(existing.get("source"), source)
-                        || !Json.normalize(withoutCaseCount(Values.asMap(existing.get("metadata_json"))))
-                                .equals(Json.normalize(withoutCaseCount(metadata)))) {
+                        || !Json.normalize(Results.metadataWithoutDerivedFields(
+                                        Values.asMap(existing.get("metadata_json"))))
+                                .equals(Json.normalize(Results.metadataWithoutDerivedFields(metadata)))) {
                     throw new IllegalArgumentException(
                             "resume run identity or execution configuration changed");
                 }
@@ -177,40 +178,9 @@ public final class ResultStore implements Results {
         for (Map.Entry<String, Object> entry : storedRaw.entrySet()) {
             stored.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
-        int savedCount = loadCases(runId).size();
-        if (stored.isEmpty() && savedCount > 0) {
-            throw new IllegalArgumentException("cannot safely resume a legacy run without case identities");
-        }
-        List<String> missing = new ArrayList<>();
-        for (String caseId : stored.keySet()) {
-            if (!caseManifest.containsKey(caseId)) {
-                missing.add(caseId);
-            }
-        }
-        List<String> changed = new ArrayList<>();
-        for (Map.Entry<String, String> entry : stored.entrySet()) {
-            if (caseManifest.containsKey(entry.getKey())
-                    && !caseManifest.get(entry.getKey()).equals(entry.getValue())) {
-                changed.add(entry.getKey());
-            }
-        }
-        missing.sort(Comparator.naturalOrder());
-        changed.sort(Comparator.naturalOrder());
-        if (!missing.isEmpty() || !changed.isEmpty()) {
-            List<String> details = new ArrayList<>();
-            if (!missing.isEmpty()) {
-                details.add("missing case_id: " + String.join(", ", missing));
-            }
-            if (!changed.isEmpty()) {
-                details.add("changed case_id: " + String.join(", ", changed));
-            }
-            throw new IllegalArgumentException("resume dataset changed; " + String.join("; ", details));
-        }
-        Map<String, String> merged = new LinkedHashMap<>(stored);
-        for (Map.Entry<String, String> entry : caseManifest.entrySet()) {
-            merged.putIfAbsent(entry.getKey(), entry.getValue());
-        }
-        AtomicFiles.writeText(directory.resolve("manifest.json"), Json.write(new TreeMap<>(merged), 2));
+        Map<String, String> merged =
+                Results.reconcileResumeManifest(stored, loadCases(runId).size(), caseManifest);
+        AtomicFiles.writeText(manifestFile, Json.write(merged, 2));
     }
 
     /** Writes the final status and compacts the run's append-only case log. */
@@ -293,9 +263,14 @@ public final class ResultStore implements Results {
                 children.filter(Files::isDirectory)
                         .map(directory -> directory.resolve("run.json"))
                         .filter(Files::isRegularFile)
-                        .map(AtomicFiles::readText)
-                        .map(Json::parseObject)
-                        .forEach(runs::add);
+                        .forEach(runFile -> {
+                            try {
+                                runs.add(Json.parseObject(AtomicFiles.readText(runFile)));
+                            } catch (RuntimeException corrupted) {
+                                // One hand-edited or half-written run.json must not take the whole
+                                // store listing down; the corrupted run stays invisible until repaired.
+                            }
+                        });
             } catch (IOException error) {
                 throw new UncheckedIOException("cannot list runs", error);
             }
@@ -528,15 +503,6 @@ public final class ResultStore implements Results {
         logTails.remove(runId);
     }
 
-    private static Map<String, Object> withoutCaseCount(Map<String, Object> metadata) {
-        Map<String, Object> result = new LinkedHashMap<>(metadata);
-        result.remove("case_count");
-        // The dataset hash changes when append-only resume adds cases; the per-case manifest is the
-        // authoritative check for changed content.
-        result.remove("dataset_hash");
-        return result;
-    }
-
     @Override
     public List<String> pruneRuns(Instant cutoff, int keepLatest, boolean dryRun) {
         if (cutoff == null) {
@@ -552,7 +518,12 @@ public final class ResultStore implements Results {
                     Map<String, Object> record = Map.of();
                     Path recordFile = directory.resolve("run.json");
                     if (Files.isRegularFile(recordFile)) {
-                        record = Json.parseObject(AtomicFiles.readText(recordFile));
+                        try {
+                            record = Json.parseObject(AtomicFiles.readText(recordFile));
+                        } catch (RuntimeException corrupted) {
+                            // A corrupt record must not block pruning; the directory's age still
+                            // decides whether it goes, and it defaults to a prunable finished run.
+                        }
                     }
                     String runId = String.valueOf(record.getOrDefault("run_id", directory.getFileName()));
                     boolean running = "running".equals(record.get("status"));

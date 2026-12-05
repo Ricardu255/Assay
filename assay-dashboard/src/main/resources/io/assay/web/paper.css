@@ -637,6 +637,16 @@ h3 { letter-spacing: -.01em; }
   font-size: 10px;
 }
 
+.cluster-details {
+  margin-top: 14px;
+}
+
+.cluster-details > summary {
+  cursor: pointer;
+  color: var(--fog);
+  font-size: var(--font-sm);
+}
+
 .agent-chips {
   display: flex;
   flex-wrap: wrap;

@@ -19,7 +19,7 @@ public class AssayServerProperties {
     private long pollMillis = 500;
     private int jobMaxAttempts = 1;
     private List<String> authTokens = new ArrayList<>();
-    private boolean failOnInsecureBinding;
+    private boolean failOnInsecureBinding = true;
 
     public String getStore() {
         return store;

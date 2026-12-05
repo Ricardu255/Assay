@@ -2,6 +2,7 @@ package io.assay.store.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -25,11 +30,12 @@ import java.util.UUID;
 /** The JDBC store must preserve the file store's resume, lock, review, and evolution semantics. */
 class JdbcResultStoreTest {
 
+    private JdbcDataSource dataSource;
     private JdbcResultStore store;
 
     @BeforeEach
     void setUp() {
-        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
         dataSource.setUser("sa");
         dataSource.setPassword("");
@@ -137,6 +143,42 @@ class JdbcResultStoreTest {
         }
         try (Results.RunLock ignored = store.lockRun("run-3")) {
             assertTrue(true);
+        }
+    }
+
+    @Test
+    void reclaimsAnOrphanedLockWhoseHeartbeatWentStale() throws SQLException {
+        try (Results.RunLock ignored = store.lockRun("run-lock-1")) {
+            backdateLock("run-lock-1");
+            // A dead process's stale row must not block the run id forever.
+            try (Results.RunLock reclaimed = store.lockRun("run-lock-1")) {
+                assertNotNull(reclaimed);
+            }
+        }
+    }
+
+    @Test
+    void aReclaimedLockSurvivesTheOriginalHolderClosing() throws SQLException {
+        Results.RunLock orphaned = store.lockRun("run-lock-2");
+        backdateLock("run-lock-2");
+        Results.RunLock successor = store.lockRun("run-lock-2");
+        // The "dead" holder closes late; it must not disturb the lock row it lost.
+        orphaned.close();
+        IllegalStateException busy = assertThrows(IllegalStateException.class, () -> store.lockRun("run-lock-2"));
+        assertEquals("already running: evaluation run run-lock-2", busy.getMessage());
+        successor.close();
+        try (Results.RunLock again = store.lockRun("run-lock-2")) {
+            assertNotNull(again);
+        }
+    }
+
+    private void backdateLock(String runId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(
+                        "update assay_lock set acquired_at = ? where run_id = ?")) {
+            update.setTimestamp(1, Timestamp.from(Instant.now().minusSeconds(120)));
+            update.setString(2, runId);
+            assertEquals(1, update.executeUpdate());
         }
     }
 

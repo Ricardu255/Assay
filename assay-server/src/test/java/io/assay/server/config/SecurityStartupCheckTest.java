@@ -10,20 +10,20 @@ import org.springframework.mock.env.MockEnvironment;
 class SecurityStartupCheckTest {
 
     @Test
-    void warnsButDoesNotFailByDefault() {
+    void failsByDefaultWhenBoundBeyondLoopback() {
         AssayServerProperties properties = new AssayServerProperties();
-
-        assertDoesNotThrow(() -> SecurityStartupCheck.check(properties, new MockEnvironment()));
-    }
-
-    @Test
-    void failsWhenConfiguredAndBoundBeyondLoopback() {
-        AssayServerProperties properties = new AssayServerProperties();
-        properties.setFailOnInsecureBinding(true);
 
         assertThrows(
                 IllegalStateException.class,
                 () -> SecurityStartupCheck.check(properties, new MockEnvironment()));
+    }
+
+    @Test
+    void warnsWhenOptedOutAndBoundBeyondLoopback() {
+        AssayServerProperties properties = new AssayServerProperties();
+        properties.setFailOnInsecureBinding(false);
+
+        assertDoesNotThrow(() -> SecurityStartupCheck.check(properties, new MockEnvironment()));
     }
 
     @Test

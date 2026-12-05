@@ -1,6 +1,9 @@
 package io.assay.server.api;
 
-import io.assay.server.run.RunRequest;
+import io.assay.execution.QueuedRun;
+import io.assay.execution.RunSpec;
+import io.assay.server.api.dto.RunAcceptedResponse;
+import io.assay.server.api.dto.RunSubmitRequest;
 import io.assay.server.run.RunService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,10 +30,12 @@ public class RunController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> start(
-            @RequestBody RunRequest request,
+    public ResponseEntity<RunAcceptedResponse> start(
+            @RequestBody RunSubmitRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
-        return ResponseEntity.accepted().body(runs.start(request, idempotencyKey));
+        RunSpec spec = RunApiMapper.toSpec(request);
+        QueuedRun queued = runs.start(spec, idempotencyKey);
+        return ResponseEntity.accepted().body(RunApiMapper.accepted(queued));
     }
 
     @GetMapping

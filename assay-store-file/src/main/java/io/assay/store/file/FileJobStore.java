@@ -1,7 +1,6 @@
 package io.assay.store.file;
 
 import io.assay.json.Json;
-import io.assay.runner.IdempotencyConflictException;
 import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
@@ -67,7 +66,7 @@ public final class FileJobStore implements JobStore {
                 for (Path file : files()) {
                     Job existing = read(file);
                     if (key.equals(existing.idempotencyKey())) {
-                        requireSamePayload(key, existing, payload);
+                        JobStore.requireSamePayload(key, existing, payload);
                         return existing;
                     }
                 }
@@ -145,7 +144,7 @@ public final class FileJobStore implements JobStore {
 
     @Override
     public Optional<Job> claim(String workerId, Duration lease) {
-        String worker = text(workerId, "workerId");
+        String worker = JobStore.requireText(workerId, "workerId");
         if (lease.isNegative() || lease.isZero()) {
             throw new IllegalArgumentException("lease must be positive");
         }
@@ -385,7 +384,7 @@ public final class FileJobStore implements JobStore {
     }
 
     private Path path(String jobId) {
-        return jobs.resolve(text(jobId, "jobId") + ".json");
+        return jobs.resolve(JobStore.requireText(jobId, "jobId") + ".json");
     }
 
     private Path indexFile(String runId) {
@@ -489,12 +488,6 @@ public final class FileJobStore implements JobStore {
         return job.leaseExpiresAt() != null && job.leaseExpiresAt().isBefore(now);
     }
 
-    private static void requireSamePayload(String key, Job existing, Map<String, Object> payload) {
-        if (!Json.canonical(existing.payload()).equals(Json.canonical(payload))) {
-            throw new IdempotencyConflictException(key, existing.id());
-        }
-    }
-
     private static int integer(Object value) {
         return value instanceof Number number ? number.intValue() : Integer.parseInt(String.valueOf(value));
     }
@@ -509,13 +502,6 @@ public final class FileJobStore implements JobStore {
 
     private static Instant instant(Object value) {
         return value == null ? null : Instant.parse(String.valueOf(value));
-    }
-
-    private static String text(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " must be non-empty");
-        }
-        return value.trim();
     }
 
     @SuppressWarnings("unchecked")

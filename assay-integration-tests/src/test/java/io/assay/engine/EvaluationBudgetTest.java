@@ -45,13 +45,27 @@ class EvaluationBudgetTest {
                 .toList();
     }
 
+    private static EvaluationEngine engine(
+            ProjectAdapter adapter, ResultStore store, String runIdentity, EvaluationBudget budget) {
+        return new EvaluationEngine(
+                adapter,
+                store,
+                null,
+                EvaluationSettings.builder()
+                        .workers(1)
+                        .timeoutSeconds(30)
+                        .runIdentity(runIdentity)
+                        .listener(EvaluationListener.NOOP)
+                        .budget(budget)
+                        .build());
+    }
+
     @Test
     void stopsNewCasesWhenTheTokenBudgetIsSpent(@TempDir Path root) {
         Map<String, Object> summary;
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             EvaluationBudget budget = new EvaluationBudget(6, null, 0, 0);
-            summary = new EvaluationEngine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, null,
-                            1, 0, 30, false, null, EvaluationListener.NOOP, budget)
+            summary = engine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, null, budget)
                     .runSuite(cases(3), "budget", "online", "token-budget", false);
         }
 
@@ -73,8 +87,7 @@ class EvaluationBudgetTest {
         Map<String, Object> summary;
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             EvaluationBudget budget = new EvaluationBudget(10, null, 5, 0);
-            summary = new EvaluationEngine(adapter(Map.of("route", "ECHO")), store, null,
-                            1, 0, 30, false, null, EvaluationListener.NOOP, budget)
+            summary = engine(adapter(Map.of("route", "ECHO")), store, null, budget)
                     .runSuite(cases(3), "budget", "online", "missing-usage", false);
         }
 
@@ -92,8 +105,7 @@ class EvaluationBudgetTest {
         Map<String, Object> summary;
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             EvaluationBudget budget = new EvaluationBudget(null, 0.015, 0, 0.01);
-            summary = new EvaluationEngine(adapter(Map.of("route", "ECHO", "cost_usd", 0.01)), store, null,
-                            1, 0, 30, false, null, EvaluationListener.NOOP, budget)
+            summary = engine(adapter(Map.of("route", "ECHO", "cost_usd", 0.01)), store, null, budget)
                     .runSuite(cases(3), "budget", "online", "cost-budget", false);
         }
 
@@ -111,13 +123,11 @@ class EvaluationBudgetTest {
         Map<String, Object> resumed;
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             EvaluationBudget small = new EvaluationBudget(6, null, 0, 0);
-            first = new EvaluationEngine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, null,
-                            1, 0, 30, false, "budget-v1", EvaluationListener.NOOP, small)
+            first = engine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, "budget-v1", small)
                     .runSuite(cases(3), "budget", "online", "resume-budget", false);
 
             EvaluationBudget larger = new EvaluationBudget(10, null, 0, 0);
-            resumed = new EvaluationEngine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, null,
-                            1, 0, 30, false, "budget-v1", EvaluationListener.NOOP, larger)
+            resumed = engine(adapter(Map.of("route", "ECHO", "total_tokens", 2)), store, "budget-v1", larger)
                     .runSuite(cases(3), "budget", "online", "resume-budget", true);
         }
 
@@ -136,8 +146,7 @@ class EvaluationBudgetTest {
         Map<String, Object> summary;
         try (ResultStore store = new ResultStore(root.resolve("store"))) {
             EvaluationBudget budget = new EvaluationBudget(6, null, 0, 0);
-            summary = new EvaluationEngine(adapter(Map.of("route", "GENERAL", "total_tokens", 2)), store, null,
-                            1, 0, 30, false, null, EvaluationListener.NOOP, budget)
+            summary = engine(adapter(Map.of("route", "GENERAL", "total_tokens", 2)), store, null, budget)
                     .runSuite(cases(3), "budget", "online", "mixed", false);
         }
 

@@ -3,6 +3,7 @@ package io.assay.audit;
 import io.assay.diff.DiffSnapshot;
 import io.assay.json.Json;
 import io.assay.selection.TestSelectionService.JsonReviewer;
+import io.assay.support.TextLines;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -377,7 +378,7 @@ public final class ScopeAudit {
         String oldPath = null;
         Integer lineNumber = null;
         int oldNumber = 0;
-        for (String line : splitlines(rawDiff)) {
+        for (String line : TextLines.split(rawDiff)) {
             if (line.startsWith("diff --git ")) {
                 path = null;
                 oldPath = null;
@@ -578,41 +579,6 @@ public final class ScopeAudit {
         } catch (NoSuchAlgorithmException error) {
             throw new IllegalStateException("SHA-256 unavailable", error);
         }
-    }
-
-    /** Splits on every line boundary the Unicode standard defines, not just LF and CRLF. */
-    private static List<String> splitlines(String text) {
-        List<String> lines = new ArrayList<>();
-        int length = text.length();
-        int start = 0;
-        int index = 0;
-        while (index < length) {
-            int boundary = boundaryLength(text, index);
-            if (boundary > 0) {
-                lines.add(text.substring(start, index));
-                index += boundary;
-                start = index;
-            } else {
-                index++;
-            }
-        }
-        if (start < length) {
-            lines.add(text.substring(start, length));
-        }
-        return lines;
-    }
-
-    private static int boundaryLength(String text, int index) {
-        char character = text.charAt(index);
-        if (character == '\n' || character == '\r' || character == '\u000b' || character == '\u000c'
-                || character == '\u001c' || character == '\u001d' || character == '\u001e'
-                || character == '\u0085' || character == '\u2028' || character == '\u2029') {
-            if (character == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n') {
-                return 2;
-            }
-            return 1;
-        }
-        return 0;
     }
 
     private record ChangedLine(int number, String text) {

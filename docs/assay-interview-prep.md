@@ -5,19 +5,20 @@
 > 当前版本：2026-11-11。内容按当前代码、Dashboard 和 CI 状态描述，不保留历史中间过程；面试官只看得到当前仓库的代码与 README，看不到演进过程，全文只讲「现在是什么设计、为什么这样设计、边界在哪」。
 >
 > 适用场景：Agent 应用 / AI 平台 / 评测质量 / Java 后端岗位。
-> 项目事实：Java 17、Maven 3.9、16 个模块、核心零运行时依赖；193 个主代码文件、约 2.80 万行主代码、91 个测试文件、约 1.29 万行测试；514 项 Java 测试（1 项按环境跳过）；聚合行覆盖 83.7% / 分支 67.9%；GitHub Actions Windows/Linux 双平台。
+> 项目事实：Java 17、Maven 3.9、16 个模块、核心零运行时依赖；194 个主代码文件、约 2.82 万行主代码、93 个测试文件、约 1.31 万行测试；525 项 Java 测试（1 项按环境跳过）；聚合行覆盖 81.8% / 分支 66.8%；GitHub Actions Windows/Linux 双平台。
 > 仓库：https://github.com/Ricardu255/Assay
+> 口径锚点：数字与 2026-11-22 审查修复后的行为变化以 `interview-current-2026-11-22.md` 为准；该文 §8.8 是这一轮「审查→修复」的问答整理。
 >
 > **全文口径已逐条回当前代码核实**，以下六处最容易讲错，先记牢：
 >
 > 1. `ApiTokenFilter`：`Bearer ` 后为空**直接返回 null**，不会回退到 `X-API-Key`；只有 Authorization 缺失或非 Bearer 前缀时才读 `X-API-Key`。
-> 2. `SecurityStartupCheck`：`server.address` 为空或域名解析失败都**视为不安全**，`0.0.0.0 (all interfaces)` 只是告警里的显示文案。
+> 2. `SecurityStartupCheck`：`server.address` 为空或域名解析失败都**视为不安全**；默认只绑 127.0.0.1，非 loopback 且无 token 时默认直接拒绝启动（fail-fast），显式 `fail-on-insecure-binding=false` 才降级为告警。
 > 3. `assay-integration-tests` **以 test scope 被 `app/pom.xml` 显式依赖**，注释说明正是为了让 JaCoCo 聚合包含跨模块集成测试、且不打进发行 jar；这解释了 core 模块级 47.8% 与聚合 86.6% 的差异。
 > 4. `assay-agentscope` 与 extensions 不进聚合是因为**没有被 app 声明为依赖**；enforcer 禁的是 spring / micrometer / otel 进入 app 与核心，两件事不要混。
 > 5. 退出码：`evolve` 的决策映射是二值的——accept → `0`，reject / rollback → `1`；`2` 在 README 与 `AssayCli` 类注释里声明为「用法错误或结果需人工复核」，但代码里 `2` 的可见路径都在用法/参数校验，评测决策链不产生它，运行期异常走 `1`；按契约讲、被追问时如实说明实现边界。
 > 6. 心跳回调：`heartbeat` 返回 false **或** `isCancelRequested` 为真都会停 worker，异常只记 WARN 等下个 tick。
 >
-> 数字统一为当前报告：514 项 Java 测试（1 skipped / 0 失败）、83.7% 行 / 67.9% 分支、16 模块、21 个 CLI 命令、5 个 HTTP 端点、`CompareGate` 10 个数值阈值 + 1 个 `missing_metric` 严重度键。
+> 数字统一为当前报告：525 项 Java 测试（1 skipped / 0 失败）、81.8% 行 / 66.8% 分支、16 模块、23 个 CLI 命令、5 个 HTTP 端点、`CompareGate` 10 个数值阈值 + 1 个 `missing_metric` 严重度键。
 >
 > **2026-11 新增口径**：指标层（ToolPermission / LoopDetection / G-Eval）、`synth` / `attack`、`calibrate`、Dashboard 指标历史、凭据与常见 PII 脱敏；确定性指标基准达到 10 万条 / 28s（4GB 堆、490MB 结果，不含真实模型）。本文后续出现的旧「10k 基准」仍指 2026-10 的 file/JDBC 四组对照，两者不要混用。
 >
@@ -34,17 +35,17 @@
 | 数字 | 准确口径 | 现场验证方式 | 不能说成 |
 |---|---|---|---|
 | **16 个模块** | 根 `pom.xml` 的 `<module>` 数 | `grep -c '<module>' pom.xml` | 「14 个微服务」 |
-| **21 个 CLI 命令** | `AssayCli` 的 `CommandLine.Spec` 数 | `grep -c 'new CommandLine.Spec(' assay-cli/src/main/java/io/assay/cli/AssayCli.java` | 「21 个」 |
+| **23 个 CLI 命令** | `AssayCli` 的 `CommandLine.Spec` 数 | `grep -c 'new CommandLine.Spec(' assay-cli/src/main/java/io/assay/cli/AssayCli.java` | 「21 个」 |
 | **5 个 HTTP 端点** | `POST /api/runs`、`GET /api/runs`、`GET /api/runs/{runId}`、`GET /api/runs/{runId}/cases`、`GET /api/ping` | 打开 `assay-server/src/main/java/io/assay/server/api/RunController.java` | 「完整 REST API」 |
 | **10 种规则操作符** | `RuleConfig.OPERATORS` | `sed -n '18,21p' assay-core/src/main/java/io/assay/rules/RuleConfig.java` | 「十几种」 |
 | **7 项多智能体指标** | `MultiAgentMetrics` 的 `put(...)` 键 | `grep -o 'put("[a-z_]*"' assay-core/src/main/java/io/assay/metrics/MultiAgentMetrics.java \| sort -u` | 「包含正确率」 |
 | **10 个数值阈值 + 1 个严重度键** | `CompareGate.DEFAULT_SEVERITIES` 共 11 项，`missing_metric` 只配 severity | `grep -c 'Map.entry(' assay-core/src/main/java/io/assay/compare/CompareGate.java` → 11 | 「10 类可配阈值」不精确；正确说法是「10 个数值阈值，每类可设 block/warning，另加 missing_metric 严重度」 |
-| **514 项 Java 测试 / 1 skipped** | 各模块 surefire 汇总，随新增测试变动 | `find . -path '*/target/surefire-reports/*.txt' -not -path './.assay/*' -print0 \| xargs -0 grep -h 'Tests run:'` | 「365 个用例覆盖所有场景」 |
-| **83.7% 行 / 67.9% 分支** | `app/target/site/jacoco-aggregate/jacoco.csv` 聚合口径 | 打开 `app/target/site/jacoco-aggregate/index.html` | 「全项目 82%」——`assay-agentscope` 不在聚合范围，由模块级门禁单独看 |
+| **525 项 Java 测试 / 1 skipped** | 各模块 surefire 汇总，随新增测试变动 | `find . -path '*/target/surefire-reports/*.txt' -not -path './.assay/*' -print0 \| xargs -0 grep -h 'Tests run:'` | 「365 个用例覆盖所有场景」 |
+| **81.8% 行 / 66.8% 分支** | `app/target/site/jacoco-aggregate/jacoco.csv` 聚合口径 | 打开 `app/target/site/jacoco-aggregate/index.html` | 「全项目 82%」——`assay-agentscope` 不在聚合范围，由模块级门禁单独看 |
 | **1,754–3,727 cases/s** | 10,000 条合成用例、20 workers（**线程池**）、file/JDBC × echo/agent 四组，**端到端含归一化+规则+落盘+报告、不含模型调用**，单次运行、含 JVM 启动；**跨度来自存储类型和适配器复杂度**（文件+echo 最快、JDBC+四步 Agent 最慢），不是用例大小（生成脚本只有两个固定模板） | `sed -n '45,62p' docs/benchmark.md`；`scripts/generate_cases.py` | 「真实 Agent 吞吐」「生产容量」 |
 | **2.7–5.7 s** | 同上四组整轮 wall time（2,683 / 4,020 / 4,011 / 5,703 ms） | 同上 | 「排查从 X 小时缩短到 X 分钟」——项目内没有人工排查基线 |
 
-**一个容易被当场翻车的口径差异**：`assay-core/target/site/jacoco/jacoco.csv` 单独看只有约 **47.8%** 行，聚合报告里 `Assay Distribution/assay-core` 分组是 **86.6%**。原因是 core 大量行为测试放在 `assay-integration-tests`，而该模块以 **test scope** 被 `app` 显式依赖，只有聚合报告会把这些覆盖计入；模块级报告不包含。被问「core 覆盖率多少」要答聚合口径并主动解释。聚合分组还有 `assay-store-file` 90.4%、`assay-store-jdbc` 83.5%、`assay-runtime` 80.6%、`assay-cli` 69.8%、`assay-agentscope` 模块级 77.3%。
+**一个容易被当场翻车的口径差异**：`assay-core/target/site/jacoco/jacoco.csv` 单独看只有约 **55.6%** 行，聚合报告里 `Assay Distribution/assay-core` 分组是 **88.1%**。原因是 core 大量行为测试放在 `assay-integration-tests`，而该模块以 **test scope** 被 `app` 显式依赖，只有聚合报告会把这些覆盖计入；模块级报告不包含。被问「core 覆盖率多少」要答聚合口径并主动解释。聚合分组还有 `assay-store-file` 91.4%、`assay-store-jdbc` 82.8%、`assay-runtime` 81.6%、`assay-cli` 71.0%、`assay-dashboard` 37.0%、`assay-examples` 17.9%（后两者低覆盖会把聚合拉低，属已知口径）；`assay-agentscope` 不在聚合里，模块级 81.4%。
 
 > 口径原则：**只报能当场打开报告验证的数字**。凡涉及「接入了多少业务 Agent」「回归集提升百分之多少」「排障耗时下降多少」的效果类数字，仓库里没有分母，只能按本人真实经历填，不能从合成基准换算。引用口述稿时，把其中的数字按本表核对（详见「口径提醒与禁语」）。
 
@@ -73,7 +74,7 @@ Assay 是一个与领域解耦的 Agent 自动评测、诊断、人工审核、�
 
 ### 1.2 30 秒口述版
 
-“我做过一个叫 Assay 的 Agent 评测框架。它解决的不是 Agent 能不能跑，而是改完之后能不能安全发布、退化能不能定位。它通过适配器把不同 Agent 的 Trace 转成统一契约，跑结构、行为、一致性、反馈四层评测，再用 improvement、regression、holdout 三套数据比较基线和候选，给出 accept / reject / rollback；如果退化，会定位到第一处步骤差异。项目是 Java 17、核心零运行时依赖，文件/JDBC 双存储，514 项测试，Windows/Linux CI 都跑通。”
+“我做过一个叫 Assay 的 Agent 评测框架。它解决的不是 Agent 能不能跑，而是改完之后能不能安全发布、退化能不能定位。它通过适配器把不同 Agent 的 Trace 转成统一契约，跑结构、行为、一致性、反馈四层评测，再用 improvement、regression、holdout 三套数据比较基线和候选，给出 accept / reject / rollback；如果退化，会定位到第一处步骤差异。项目是 Java 17、核心零运行时依赖，文件/JDBC 双存储，525 项测试，Windows/Linux CI 都跑通。”
 
 ### 1.3 2 分钟口述版
 
@@ -82,7 +83,7 @@ Assay 是一个与领域解耦的 Agent 自动评测、诊断、人工审核、�
 3. **评测**：结构层看 Trace 完整性和硬门禁；行为层看步数、重试、延迟、重复步骤和模块错误；一致性层对高价值节点做多次运行；反馈层把隐式负反馈变成人工复核候选。
 4. **演化**：baseline 和 candidate 在 improvement / regression / holdout 三个数据集上跑同一套用例，按策略输出 accept / reject / rollback。新增了场景门禁、绝对质量门禁、规则通过率、P95 和样本覆盖。
 5. **诊断**：对“基线通过、候选失败”的用例，`TraceDiff` 用 LCS 对齐 `module/action`，定位第一处步骤增删、替换、字段变化、报错或最终输出差异；直接复用已经评测过的 Trace，不重跑 Agent。
-6. **结果**：核心零运行时依赖，存储可替换为文件或 JDBC；514 项 Java 测试；CI 覆盖 Windows/Linux；示例可稳定复现 rollback 和首错定位；还支持零代码接入 normalized / OpenInference / OTLP 外部轨迹。
+6. **结果**：核心零运行时依赖，存储可替换为文件或 JDBC；525 项 Java 测试；CI 覆盖 Windows/Linux；示例可稳定复现 rollback 和首错定位；还支持零代码接入 normalized / OpenInference / OTLP 外部轨迹。
 
 ### 1.4 5 分钟 / 白板顺序
 
@@ -212,7 +213,7 @@ Assay — Agent 评测与发布准出平台                  2026.10 - 至今
 Assay — Agent 评测与发布准出平台                  2026.10 - 至今
 技术栈：Java 17、Maven、Spring Boot、JDBC、Micrometer、OpenTelemetry、AgentScope、Docker
 
-项目简介：Assay 是一个与领域解耦的 Agent 评测与发布准出平台，解决 Agent 版本迭代中“改完能不能发、退化在哪一步”的问题。它把不同 Agent 的 Trace 归一化为统一契约，执行结构/行为/一致性/反馈四层评测，并在 improvement/regression/holdout 三套数据集上对比基线与候选，输出可审计的 accept/reject/rollback 与首个可见分歧步骤；配套文件/JDBC 双存储、带租约的异步队列、CLI/HTTP API 和本地 Dashboard。工程上为 Java 17、16 模块 Maven 工程，核心零运行时依赖，514 项 Java 测试（聚合行覆盖 83.7% / 分支 67.9%），Windows/Linux CI 全绿。
+项目简介：Assay 是一个与领域解耦的 Agent 评测与发布准出平台，解决 Agent 版本迭代中“改完能不能发、退化在哪一步”的问题。它把不同 Agent 的 Trace 归一化为统一契约，执行结构/行为/一致性/反馈四层评测，并在 improvement/regression/holdout 三套数据集上对比基线与候选，输出可审计的 accept/reject/rollback 与首个可见分歧步骤；配套文件/JDBC 双存储、带租约的异步队列、CLI/HTTP API 和本地 Dashboard。工程上为 Java 17、16 模块 Maven 工程，核心零运行时依赖，525 项 Java 测试（聚合行覆盖 81.8% / 分支 66.8%），Windows/Linux CI 全绿。
 
 核心内容：
 - 发布准出与首错定位：设计 Trace 归一化 + 结构/行为/一致性/反馈四层评测，以 10 种规则操作符量化工具链调用（顺序一致 / args 参数子集 / 嵌套连续块），按 hard / soft / candidate 三级判定且 LLM 不进硬门禁；在 improvement / regression / holdout 三套数据集上按 10 个可配数值阈值对比基线与候选，输出可审计的 accept / reject / rollback 结论及门禁违规证据；用 LCS 对齐两次已落盘的 Trace，不重跑 Agent 即可给出首个可见分歧步骤、状态迁移和失败聚类。
@@ -270,7 +271,7 @@ Assay — Agent 评测与发布准出平台                  2026.10 - 至今
 - 不写“准确率 99%”；没有生产标注集和统计显著性检验。
 - 不把参考 Agent 的吞吐写成真实 Agent 吞吐；模型/网络延迟会主导真实场景。
 - 不写没做过的多租户、权限、分布式调度，不填 Redis/Kafka；这些是明确的边界。
-- 不写“17 项 Node 测试”（仓库核不到来源），不把 core 模块级 47.8% 当对外覆盖率；一律报聚合 83.7% 行 / 67.9% 分支。
+- 不写“17 项 Node 测试”（仓库核不到来源），不把 core 模块级 47.8% 当对外覆盖率；一律报聚合 81.8% 行 / 66.8% 分支。
 
 ## 六、简历逐句防守表（配套「五、简历写法」）
 
@@ -294,7 +295,7 @@ Assay — Agent 评测与发布准出平台                  2026.10 - 至今
 | 「Dashboard 一键提交与取消（`--worker` 才开放写权限）」 | 「默认就能提交吗？」 | `DashboardServer`、`--worker`、`RunController` | 默认只读展示，加 `--worker` 才开放队列提交 / 取消；Server API 是另一套 5 端点 | 不把 Dashboard 和 Server 说成一个服务 |
 | 「归档为可复用样本，回流下一轮评测」 | 「飞轮转起来了吗？提升多少？」 | `ReviewSamples`、`promote-review`、`review_history` | 字段齐全可导出 JSONL；当前 `examples/*.jsonl` 是 1–2 行演示数据，**没有分母** | 不说「提升 X%」；旧稿「形成评测资产闭环」已换成具体动作 |
 | 「本地 1 万条合成用例基准整轮 2.7–5.7 s」 | 「这是真实 Agent 吞吐吗？」 | `docs/benchmark.md` | 10,000 条合成 JSONL、20 workers、file/JDBC × echo/agent 四组、单次运行含 JVM 启动；文件存储比 H2 快 1.4–1.5× | 不写「真实 Agent 吞吐」「生产容量」「排查 X 小时→X 分钟」 |
-| 「514 项 Java 测试（聚合行覆盖 83.7% / 分支 67.9%）」 | 「core 单模块怎么只有 47.8%？」 | surefire 汇总、`app/target/site/jacoco-aggregate` | 只报聚合口径；core 行为测试大量在 `assay-integration-tests`，以 test scope 被 `app` 依赖，只有聚合报告计入 | 不说「全项目 82%」；不写「17 项 Node 测试」（仓库核不到来源） |
+| 「525 项 Java 测试（聚合行覆盖 81.8% / 分支 66.8%）」 | 「core 单模块怎么只有 47.8%？」 | surefire 汇总、`app/target/site/jacoco-aggregate` | 只报聚合口径；core 行为测试大量在 `assay-integration-tests`，以 test scope 被 `app` 依赖，只有聚合报告计入 | 不说「全项目 82%」；不写「17 项 Node 测试」（仓库核不到来源） |
 
 **若采用带业务效果的模板**（「X 小时→X 分钟」「支撑 X 个业务 Agent」「回归集提升 X%」「基于 Redis/Kafka」）：四类数字仓库里都没有依据，只能来自本人真实经历；其中 Redis/Kafka 与实现矛盾，**绝对不要填**。可用真实数字替换的是「万条用例整轮评测 2.7–5.7 s」「4 类接入源 / 3 种 Trace 导出格式」「零中间件依赖」。
 
@@ -351,7 +352,7 @@ Assay — Agent 评测与发布准出平台                  2026.10 - 至今
 2. 首错是 LCS 对齐后的**首个可见分歧步骤**，不是因果根因；轨迹完全一致但用例失败时报告写 `no_visible_divergence`。
 3. 默认单机 / 本地 Dashboard；多实例队列要共享 JDBC 或共享文件目录。不承诺生产级多租户、权限体系与百万级并发。
 4. 10k 合成用例基准（1,754–3,727 cases/s、整轮 2.7–5.7 s）只说明框架在确定性负载下的调度/规则/存储开销，不是真实 Agent 吞吐，也不是生产容量。
-5. 只报能现场打开报告验证的数字：当前 514 项 Java 测试（1 skipped、0 失败）、聚合 83.7% 行 / 67.9% 分支、16 模块、双平台 CI；报数前重跑「现场可运行验证清单」第一行命令。
+5. 只报能现场打开报告验证的数字：当前 525 项 Java 测试（1 skipped、0 失败）、聚合 81.8% 行 / 66.8% 分支、16 模块、双平台 CI；报数前重跑「现场可运行验证清单」第一行命令。
 6. 退出码按「二值映射 + 契约边界」讲：`accept` 是 `0`，`reject` 和 `rollback` 都是 `1`；`2` 按 README:394 与 `AssayCli` 类注释的契约是「用法错误或结果需人工复核」，被追问实现时如实说明「可见代码路径都在用法/参数校验，评测决策链不产生 2，运行期异常走 1」，不要编造某个命令会因复核返回 2。
 
 ### 禁语对照
@@ -1417,16 +1418,16 @@ P95 用排序后的线性插值（R-7），不是简单取第 95% 个；报告�
 - `saveCases` 在一个事务里批量 update/insert，失败整体回滚。
 - `startRun(resume=true)` 校验 adapter/suite/source/metadata，再校验 manifest 的 missing/changed；允许新增 case。
 - `addCaseCheck` 用 `SELECT ... FOR UPDATE` 读改写，避免并发覆盖。
-- `lockRun` 插入 `assay_lock` 行；重复主键 → `already running`；关闭时删除。
+- `lockRun` 插入 `assay_lock` 行（带 `holder_id`）；重复主键 → `already running`，同时检查锁行是否陈旧（心跳超 60s 的孤儿锁会被接管重试）；关闭时按 holder 删除自己的锁行；持锁期间每 15s 心跳刷新 `acquired_at`。
 - H2 file URL 自动补 `DB_CLOSE_DELAY=-1`：每次操作新建连接，最后一个连接关闭后 H2 会关库，重连可能变 read-only；该参数让库在进程生命周期内保持打开。
-- 进程崩溃会留下锁行，需要人工清理；没有自动 TTL，这是已知边界。
+- 进程崩溃后心跳停止，60s 后锁行可被其他进程接管（JDBC 版的「OS 释放文件锁」对应物）；2026-11-22 审查修复前需人工清理，现已自动恢复。
 
 #### 5.4.4 取舍
 
 - 驱动不在框架 jar 内：核心仍零运行时依赖，使用方自己提供 JDBC driver。
 - schema 用 `create table if not exists` 自动创建，没有迁移框架；生产应自己管迁移。
 - `text`/`boolean`/`timestamp` 是便携子集；MySQL 大字段、Postgres 类型、锁超时要按库验证。
-- 没有分布式锁 TTL、没有多租户、没有分页查询；这些是下一步。
+- run 锁有心跳式孤儿恢复，但没有租约抢占（活锁持有者不会被打断）、没有多租户、没有分页查询；这些是下一步。
 
 #### 5.4.5 测试
 
@@ -1860,7 +1861,7 @@ Starter 用 `ObjectProvider<EvaluationListener>` 注入；没有 bean 时用 `Ev
 
 **要点**：
 - 构建期 `app/pom.xml` 的 enforcer 禁止 Spring / Micrometer / OTel 依赖进入 `app` 与核心模块，「核心不反向依赖扩展」是强制的。
-- 覆盖率口径要讲准：`assay-agentscope` 与 extensions **没有被 `app` 声明为依赖**，因此不进入聚合报告，由模块级 JaCoCo 单独门禁（agentscope 约 77.3% 行）；这不是 enforcer 排除的结果。
+- 覆盖率口径要讲准：`assay-agentscope` 与 extensions **没有被 `app` 声明为依赖**，因此不进入聚合报告，由模块级 JaCoCo 单独门禁（agentscope 约 81.4% 行）；这不是 enforcer 排除的结果。
 - 相对地，`assay-integration-tests` 以 test scope 被 app 显式依赖，正是为了让聚合覆盖率包含跨模块集成测试（见「快速口径速查」）。
 ### 6.6 快问快答补充
 - **为什么用 EvaluationListener，而不是在引擎里直接打点？** 核心保持零依赖；Micrometer/OTel 放扩展，默认 no-op，listener 抛异常也不会改变评测结果。
@@ -1924,12 +1925,12 @@ Dashboard 是只读的：artifact id 是受限路径的 base64，服务端校验
 
 **S7. 没配 token 又绑到非本机地址，系统怎么处理？**
 
-**答**：`SecurityStartupCheck.validate`（`@PostConstruct`）按绑定地址判断：非 loopback 默认打 WARN，可配 fail-fast 拒绝启动。
+**答**：`SecurityStartupCheck.validate`（`@PostConstruct`）按绑定地址判断：非 loopback 且未配 token 时**默认直接拒绝启动**（fail-fast 是默认值），显式 `assay.server.fail-on-insecure-binding=false` 才降级为 WARN；另外默认 `server.address=127.0.0.1`，先从绑定面挡住。
 
 **要点**：
 - token 非空时直接放行；`localhost` 或 `InetAddress.getByName(...).isLoopbackAddress()` 视为安全。
 - **`address` 为 null / 空、或域名解析失败，都按不安全处理**；告警文案显示 `0.0.0.0 (all interfaces)`，说明未配置地址等价于监听所有网卡。
-- `assay.server.fail-on-insecure-binding=true` 时抛 `IllegalStateException` 拒绝启动。
+- 默认即为 fail-fast：非 loopback + 无 token 抛 `IllegalStateException` 拒绝启动；显式设为 `false` 才降级为启动 WARN（这是 2026-11-22 安全默认收紧后的行为，说的时候注意方向）。
 
 **收尾**：这是把「默认开放」的风险显式化，而不是偷偷改默认行为。
 
@@ -1967,19 +1968,19 @@ Dashboard 是只读的：artifact id 是受限路径的 base64，服务端校验
 - 展开：原生 HTML/CSS/JS + 主题变量；`dashboard-core.js` 放校验、diff 解析、诊断文案等纯函数，`node --test` 覆盖；Java 端 `DashboardServerTest` 覆盖路由和产物读取；支持深浅色、键盘导航、URL 状态恢复。
 - 追问：组件复用怎么办？答：当前页面规模不需要组件框架；如果继续扩展，可以再引入构建链。
 
-**G2. 514 项测试怎么组织？最有价值的是哪些？**
+**G2. 525 项测试怎么组织？最有价值的是哪些？**
 
 - 一句话：重点测失败模式，不是只测 happy path。
 - 展开：评测闭环、四层规则、运行完整性/恢复、并发（真实第二 JVM 抢锁）、演化决策、自动演化预算/检查点、进程树/容器安全参数、测试集选择、范围审计、OpenAI Trace、外部轨迹、JDBC 存储、监听器/失败回调、Dashboard。最有价值的是恢复、并发、进程树、路径安全、JDBC 契约和诊断边界。
 - 追加：Spring Boot Starter 另有 4 项 `ApplicationContextRunner` 测试；Micrometer 2 项（成功 + 失败 run）；OTel 2 项（父子 span + 失败关闭）。
 ### 8.2 深答（被追问时的展开）
-#### 20. 514 项测试怎么组织？最有价值的是哪些？评测集质量怎么保证？
+#### 20. 525 项测试怎么组织？最有价值的是哪些？评测集质量怎么保证？
 
 **考察点**：测试是否只覆盖 happy path。
 
 **回答**：
 
-测试按失败模式组织：评测闭环、四层规则、工具链序列（参数、嵌套连续块、缺失/乱序）、运行完整性/恢复、并发（真的启动第二个 JVM 抢锁）、演化决策、自动演化预算/检查点、进程树/容器安全参数、测试集选择、范围审计、OpenAI Trace、外部轨迹、JDBC 存储（H2 file 重连、job lease/cancel/retry）、多实例 job 队列（租约/幂等/取消）、API token 鉴权、监听器/失败回调、Dashboard（摘要缓存失效）。最有价值的是恢复、并发、进程树、路径安全、JDBC 契约和诊断边界，不是“跑通一个 case”。当前 514 项分布：core 164、store-file 24、store-jdbc 24、dashboard 12、runtime 90（1 skipped）、agentscope 5、cli 46、server 19、integration-tests 101、synth 21；Starter 4、Micrometer 2、OTel 2。
+测试按失败模式组织：评测闭环、四层规则、工具链序列（参数、嵌套连续块、缺失/乱序）、运行完整性/恢复、并发（真的启动第二个 JVM 抢锁）、演化决策、自动演化预算/检查点、进程树/容器安全参数、测试集选择、范围审计、OpenAI Trace、外部轨迹、JDBC 存储（H2 file 重连、job lease/cancel/retry）、多实例 job 队列（租约/幂等/取消）、API token 鉴权、监听器/失败回调、Dashboard（摘要缓存失效）。最有价值的是恢复、并发、进程树、路径安全、JDBC 契约和诊断边界，不是“跑通一个 case”。当前 525 项分布：core 172、store-file 25、store-jdbc 26、dashboard 12、runtime 90（1 skipped）、agentscope 5、cli 46、server 19、integration-tests 101、synth 21；Starter 4、Micrometer 2、OTel 2。
 
 评测集质量靠：领域 review、预期值明确、ID 唯一、场景覆盖、关键用例标记、数据集版本/内容哈希、线上 badcase 回流。`review` 保存人工结论，`export` 导出 regression/few-shot 候选，`promote-review` 晋级到 improvement/regression/holdout，下一轮评测直接用上。
 
@@ -2068,12 +2069,12 @@ Phase 2B（已完成）：
 4. `assay-cli`：`AssayCli`、adapters、sandbox、audit、selection、review。
 5. `app`：只保留 shade 分发；测试随包迁移。
 
-原则：先移依赖少的，再移 CLI/Dashboard；每移一步跑全量测试，保持 514 项全绿。
+原则：先移依赖少的，再移 CLI/Dashboard；每移一步跑全量测试，保持 525 项全绿。
 ### 8.4 当前版本速答（按现状一句话）
 #### 1. 测试和质量门禁现在是什么状态？
 
-- 514 项 Java 测试（1 项按环境跳过）。
-- 聚合行覆盖 83.7%；CI 下限 70%。
+- 525 项 Java 测试（1 项按环境跳过）。
+- 聚合行覆盖 81.8%；CI 下限 70%。
 - Checkstyle、SpotBugs（Max effort / Medium threshold）、JaCoCo、Maven Enforcer 均接入 `mvn verify`。
 - CI 在 Windows 和 Linux 双平台运行，并构建 Docker 镜像。
 
@@ -2100,7 +2101,7 @@ Phase 2B（已完成）：
 **要点**：
 - Checkstyle：Tab、行长 120（忽略 package/import）、文件尾换行、冗余/未用/星号 import、`CustomImportOrder`（STATIC → THIRD_PARTY → STANDARD_JAVA，组内字典序）、包名与各类命名、public 类 Javadoc、圈复杂度 30、NPath 1000000——复杂度阈值刻意放宽，只拦极端情况。
 - SpotBugs 排除 `EI_EXPOSE_REP` / `EI_EXPOSE_REP2`（record 集合组件按约定不可变）与仅针对 `ValueOps` 的 `NP_BOOLEAN_RETURN_NULL`（三态 Boolean 是 API 契约），每类写了理由与撤销条件。
-- 覆盖率：聚合从 `app` 的 `report-aggregate` 出，当前 **83.7% 行 / 67.9% 分支**；`app` 把 `assay-core` / `runtime` / 两个 store / dashboard / cli 都显式声明为依赖，并以 **test scope** 声明 `assay-integration-tests`（让聚合包含跨模块集成测试且不打进发行 jar）。`assay-agentscope` 与 extensions 未被 app 声明依赖，不进聚合，前者由模块级门禁单独看（77.3% 行），CI 统一以 70% 行覆盖为下限。
+- 覆盖率：聚合从 `app` 的 `report-aggregate` 出，当前 **81.8% 行 / 66.8% 分支**；`app` 把 `assay-core` / `runtime` / 两个 store / dashboard / cli 都显式声明为依赖，并以 **test scope** 声明 `assay-integration-tests`（让聚合包含跨模块集成测试且不打进发行 jar）。`assay-agentscope` 与 extensions 未被 app 声明依赖，不进聚合，前者由模块级门禁单独看（81.4% 行），CI 统一以 70% 行覆盖为下限。
 
 **边界**：**门禁全绿不等于规范到位**，阈值宽是有意的。
 
@@ -2522,7 +2523,7 @@ flowchart TD
 1. 16 个模块怎么划？→ 按依赖方向：core（纯 JDK）→ store 实现 / runtime → 三种入口 → 分发 app；extensions 独立。
 2. 门禁真的严吗？→ Checkstyle 21 个 module 节点 / 17 项检查规则，含命名、import 顺序、public Javadoc、圈复杂度 30；复杂度阈值故意放宽只拦极端情况。
 3. 覆盖率 82% 说明什么？→ 说明主干路径有测试，不说明规范到位；聚合口径不含 `assay-agentscope`，CI 下限 70%。
-4. 514 项测试里最有价值的是哪些？→ `assay-integration-tests` 的跨进程锁、预算耗尽、resume 拒绝变更用例、损坏 listener 不影响评测——测的是**系统性质**而非 getter（方法名见「现场可运行验证清单」）。
+4. 525 项测试里最有价值的是哪些？→ `assay-integration-tests` 的跨进程锁、预算耗尽、resume 拒绝变更用例、损坏 listener 不影响评测——测的是**系统性质**而非 getter（方法名见「现场可运行验证清单」）。
    ❌ 不说「门禁全绿 = 代码规范」。
 
 ---
@@ -2609,7 +2610,7 @@ flowchart TD
 
 | 想证明什么 | 命令 | 预期看到 |
 |---|---|---|
-| 测试与覆盖率是真跑出来的 | `find . -path '*/target/surefire-reports/*.txt' -not -path './.assay/*' -print0 \| xargs -0 grep -h 'Tests run:'`；`grep -c '<module>' pom.xml` | 514 项、0 失败、16 模块；`app/target/site/jacoco-aggregate/index.html` 里 83.7% 行 |
+| 测试与覆盖率是真跑出来的 | `find . -path '*/target/surefire-reports/*.txt' -not -path './.assay/*' -print0 \| xargs -0 grep -h 'Tests run:'`；`grep -c '<module>' pom.xml` | 525 项、0 失败、16 模块；`app/target/site/jacoco-aggregate/index.html` 里 81.8% 行 |
 | 集成测试测的是系统性质 | `grep -rh 'void ' assay-integration-tests/src/test \| head -30` | `runLockRejectsAnotherProcess`、`resumeRejectsChangedOrMissingCases`、`aBrokenListenerCannotBreakTheEvaluation` 等方法名 |
 | 聚合为何包含集成测试 | `sed -n '50,58p' app/pom.xml` | `assay-integration-tests` 的 `<scope>test</scope>` 与「so the JaCoCo aggregate includes the cross-module integration suite」注释 |
 | 核心零依赖是强制的 | `sed -n '127,134p' app/pom.xml` | 禁 `org.springframework:*` / `io.micrometer:*` / `io.opentelemetry:*` |

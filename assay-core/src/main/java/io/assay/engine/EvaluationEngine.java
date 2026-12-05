@@ -53,80 +53,6 @@ public final class EvaluationEngine {
                 EvaluationSettings.defaults(workers, retries, timeoutSeconds, collectFewShot, runIdentity));
     }
 
-    public EvaluationEngine(
-            ProjectAdapter adapter,
-            Results store,
-            LlmReviewer reviewer,
-            int workers,
-            int retries,
-            double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity,
-            EvaluationListener listener) {
-        this(adapter, store, reviewer, new EvaluationSettings(
-                workers,
-                retries,
-                timeoutSeconds,
-                collectFewShot,
-                runIdentity,
-                listener,
-                EvaluationBudget.disabled(),
-                RetryPolicy.none(),
-                CircuitBreaker.disabled(),
-                CircuitBreaker.disabled()));
-    }
-
-    public EvaluationEngine(
-            ProjectAdapter adapter,
-            Results store,
-            LlmReviewer reviewer,
-            int workers,
-            int retries,
-            double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity,
-            EvaluationListener listener,
-            EvaluationBudget budget) {
-        this(adapter, store, reviewer, new EvaluationSettings(
-                workers,
-                retries,
-                timeoutSeconds,
-                collectFewShot,
-                runIdentity,
-                listener,
-                budget,
-                RetryPolicy.none(),
-                CircuitBreaker.disabled(),
-                CircuitBreaker.disabled()));
-    }
-
-    public EvaluationEngine(
-            ProjectAdapter adapter,
-            Results store,
-            LlmReviewer reviewer,
-            int workers,
-            int retries,
-            double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity,
-            EvaluationListener listener,
-            EvaluationBudget budget,
-            RetryPolicy retryPolicy,
-            CircuitBreaker adapterBreaker,
-            CircuitBreaker reviewerBreaker) {
-        this(adapter, store, reviewer, new EvaluationSettings(
-                workers,
-                retries,
-                timeoutSeconds,
-                collectFewShot,
-                runIdentity,
-                listener,
-                budget,
-                retryPolicy,
-                adapterBreaker,
-                reviewerBreaker));
-    }
-
     /** Creates an engine from an externally built settings object. */
     public EvaluationEngine(
             ProjectAdapter adapter, Results store, LlmReviewer reviewer, EvaluationSettings settings) {
@@ -231,19 +157,5 @@ public final class EvaluationEngine {
 
     /** One named stage of a release run. */
     public record SuiteCases(String name, List<EvalCase> cases) {
-    }
-
-    /** Hashes each case so resume can prove the dataset did not change between the two runs. */
-    static Map<String, String> caseManifest(List<EvalCase> cases) {
-        return RunIdentity.caseManifest(cases);
-    }
-
-    /** Order-independent hash of the case set, so two runs can prove they saw the same dataset. */
-    static String datasetHash(Map<String, String> caseManifest) {
-        return RunIdentity.datasetHash(caseManifest);
-    }
-
-    static String sha256Hex(byte[] value) {
-        return RunIdentity.sha256Hex(value);
     }
 }

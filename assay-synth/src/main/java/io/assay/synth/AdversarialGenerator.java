@@ -3,6 +3,7 @@ package io.assay.synth;
 import io.assay.json.Json;
 import io.assay.metrics.LlmJudge;
 import io.assay.model.EvalCase;
+import io.assay.support.Errors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -115,7 +116,7 @@ public final class AdversarialGenerator {
         try {
             response = judge.evaluate(prompt);
         } catch (RuntimeException error) {
-            throw new IllegalStateException("adversarial judge failed: " + messageOf(error), error);
+            throw new IllegalStateException("adversarial judge failed: " + Errors.messageOf(error), error);
         }
         calls++;
         inputTokens += response.inputTokens();
@@ -131,8 +132,4 @@ public final class AdversarialGenerator {
         return value == null ? "" : String.valueOf(value).trim();
     }
 
-    private static String messageOf(RuntimeException error) {
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
-    }
 }

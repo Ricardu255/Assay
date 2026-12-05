@@ -25,7 +25,7 @@ final class ReportSupport {
         return value == null ? "None" : String.valueOf(value);
     }
 
-    static String renderPercent(Object value) {
+    static String percent(Object value) {
         return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH;
     }
 
@@ -36,10 +36,6 @@ final class ReportSupport {
     static double rate(Map<String, Object> metrics) {
         Object value = metrics.get("hard_pass_rate");
         return value instanceof Number number ? number.doubleValue() : 0;
-    }
-
-    static String rateText(Object value) {
-        return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH;
     }
 
     static String scoreText(Object value) {
@@ -59,11 +55,6 @@ final class ReportSupport {
         return coverage.isEmpty()
                 ? "unknown"
                 : intValue(coverage.get("sample_count")) + "/" + intValue(coverage.get("case_count"));
-    }
-
-    static String passRate(Map<String, Object> stats) {
-        Object value = stats.get("pass_rate");
-        return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH;
     }
 
     static String samples(Map<String, Object> stats) {

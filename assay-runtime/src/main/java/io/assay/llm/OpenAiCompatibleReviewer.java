@@ -87,6 +87,17 @@ public record OpenAiCompatibleReviewer(
         return requestJsonWithUsage(prompt).result();
     }
 
+    /**
+     * One client for the JVM: HttpClient is thread-safe, and a fresh one per request pays a selector
+     * thread and connection pool for every single LLM call.
+     */
+    private static final HttpClient CLIENT =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+    /** Transient provider failures (429/5xx/IO) retry briefly; long-running synthesis pays per call. */
+    private static final int TRANSIENT_RETRIES = 2;
+    private static final long RETRY_BACKOFF_MILLIS = 1_000;
+
     /** Returns both the parsed body and the provider's token usage, if it reported any. */
     public Response requestJsonWithUsage(String prompt) {
         Map<String, Object> requestBody = new LinkedHashMap<>();
@@ -97,7 +108,6 @@ public record OpenAiCompatibleReviewer(
             requestBody.put("max_tokens", maxTokens);
         }
 
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
                         .header("Content-Type", "application/json")
@@ -107,18 +117,7 @@ public record OpenAiCompatibleReviewer(
             request.header("Authorization", "Bearer " + apiKey);
         }
 
-        HttpResponse<String> response;
-        try {
-            response = client.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (IOException error) {
-            throw new LlmException("model request failed: " + error, error);
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
-            throw new LlmException("model request interrupted", error);
-        }
-        if (response.statusCode() >= 400) {
-            throw new LlmException("model request failed with HTTP " + response.statusCode());
-        }
+        HttpResponse<String> response = sendWithRetries(request.build());
         Map<String, Object> payload = Json.parseObject(response.body());
         String content = extractContent(payload);
         Map<String, Object> result;
@@ -134,6 +133,38 @@ public record OpenAiCompatibleReviewer(
 
     /** A parsed model response plus its usage block. */
     public record Response(Map<String, Object> result, Map<String, Object> usage) {
+    }
+
+    /** Sends one request, retrying 429/5xx/IO failures with a short linear backoff. */
+    private HttpResponse<String> sendWithRetries(HttpRequest request) {
+        LlmException lastFailure = null;
+        for (int attempt = 0; attempt <= TRANSIENT_RETRIES; attempt++) {
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(RETRY_BACKOFF_MILLIS * attempt);
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new LlmException("model request interrupted", error);
+                }
+            }
+            try {
+                HttpResponse<String> response =
+                        CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (response.statusCode() < 400) {
+                    return response;
+                }
+                lastFailure = new LlmException("model request failed with HTTP " + response.statusCode());
+                if (response.statusCode() < 500 && response.statusCode() != 429) {
+                    break; // a rejected request will not improve by retrying
+                }
+            } catch (IOException error) {
+                lastFailure = new LlmException("model request failed: " + error, error);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new LlmException("model request interrupted", error);
+            }
+        }
+        throw lastFailure;
     }
 
     private static String extractContent(Map<String, Object> payload) {

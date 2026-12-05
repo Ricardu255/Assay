@@ -7,6 +7,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Rule;
 import io.assay.model.RunContext;
 import io.assay.model.TraceEvent;
+import io.assay.model.Values;
 import io.assay.rules.RuleConfig;
 import io.assay.rules.ValueOps;
 import java.io.IOException;
@@ -194,11 +195,7 @@ public final class HttpProjectAdapter {
     private record Response(Map<String, Object> data, String localId, double durationMs, int status) {}
 
     private static String text(Map<String, Object> map, String key, String fallback) {
-        Object value = map.getOrDefault(key, fallback);
-        if (!(value instanceof String text) || text.isBlank()) {
-            throw new IllegalArgumentException(key + " must be a non-empty string");
-        }
-        return text;
+        return Values.string(map, key, fallback);
     }
 
     private static String path(Map<String, Object> map, String key, String fallback) {

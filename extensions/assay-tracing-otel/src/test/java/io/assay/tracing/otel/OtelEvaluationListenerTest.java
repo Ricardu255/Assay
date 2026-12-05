@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.assay.engine.EvaluationEngine;
+import io.assay.engine.EvaluationSettings;
 import io.assay.model.EvalCase;
 import io.assay.model.NormalizedTrace;
 import io.assay.model.ProjectAdapter;
@@ -45,12 +46,12 @@ class OtelEvaluationListenerTest {
                                 adapter(),
                                 store,
                                 (evalCase, traces, checks, collectFewShot) -> Map.of("summary", "ok"),
-                                1,
-                                0,
-                                30,
-                                true,
-                                null,
-                                listener)
+                                EvaluationSettings.builder()
+                                        .workers(1)
+                                        .timeoutSeconds(30)
+                                        .collectFewShot(true)
+                                        .listener(listener)
+                                        .build())
                         .runSuite(cases(), "suite", "online", "otel-run", false);
                 assertEquals(2, summary.get("case_count"));
             }
@@ -138,7 +139,15 @@ class OtelEvaluationListenerTest {
             OtelEvaluationListener listener = new OtelEvaluationListener(provider.get("assay-test"));
             assertThrows(
                     IllegalStateException.class,
-                    () -> new EvaluationEngine(adapter(), failing, null, 1, 0, 30, false, null, listener)
+                    () -> new EvaluationEngine(
+                                    adapter(),
+                                    failing,
+                                    null,
+                                    EvaluationSettings.builder()
+                                            .workers(1)
+                                            .timeoutSeconds(30)
+                                            .listener(listener)
+                                            .build())
                             .runSuite(cases(), "suite", "online", "otel-failed", false));
 
             SpanData run = exporter.getFinishedSpanItems().stream()

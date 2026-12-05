@@ -15,8 +15,12 @@ import java.util.Map;
  */
 final class JsonParser {
 
+    /** Safety valve for hostile or accidental deep nesting; far beyond any real document. */
+    private static final int MAX_DEPTH = 200;
+
     private final String text;
     private int position;
+    private int depth;
 
     private JsonParser(String text) {
         this.text = text;
@@ -46,28 +50,35 @@ final class JsonParser {
     }
 
     private Object readValue() {
+        if (depth >= MAX_DEPTH) {
+            throw new JsonException("nesting deeper than " + MAX_DEPTH + " at offset " + position);
+        }
         if (position >= text.length()) {
             throw new JsonException("unexpected end of input");
         }
         char character = text.charAt(position);
-        switch (character) {
-            case '{':
-                return readObject();
-            case '[':
-                return readArray();
-            case '"':
-                return readString();
-            case 't':
-                expectLiteral("true");
-                return Boolean.TRUE;
-            case 'f':
-                expectLiteral("false");
-                return Boolean.FALSE;
-            case 'n':
-                expectLiteral("null");
-                return null;
-            default:
-                return readNumber();
+        depth++;
+        try {
+            return switch (character) {
+                case '{' -> readObject();
+                case '[' -> readArray();
+                case '"' -> readString();
+                case 't' -> {
+                    expectLiteral("true");
+                    yield Boolean.TRUE;
+                }
+                case 'f' -> {
+                    expectLiteral("false");
+                    yield Boolean.FALSE;
+                }
+                case 'n' -> {
+                    expectLiteral("null");
+                    yield null;
+                }
+                default -> readNumber();
+            };
+        } finally {
+            depth--;
         }
     }
 
@@ -195,6 +206,7 @@ final class JsonParser {
                 fractional = true;
                 position++;
             } else if ((character == '+' || character == '-')
+                    && position > 0
                     && (text.charAt(position - 1) == 'e' || text.charAt(position - 1) == 'E')) {
                 position++;
             } else {

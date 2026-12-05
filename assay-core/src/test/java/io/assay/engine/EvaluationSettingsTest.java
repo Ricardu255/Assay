@@ -17,27 +17,28 @@ class EvaluationSettingsTest {
     @Test
     void rejectsInvalidWorkerRetryAndTimeoutValues() {
         IllegalArgumentException workers = assertThrows(IllegalArgumentException.class,
-                () -> new EvaluationSettings(0, 0, 30, false, null, null, null, null, null, null));
+                () -> new EvaluationSettings(0, 0, 30, false, null, null, null, null, null, null, List.of(), null));
         assertEquals(
                 "workers must be positive and bounded; retries must be non-negative", workers.getMessage());
 
         IllegalArgumentException retries = assertThrows(IllegalArgumentException.class,
-                () -> new EvaluationSettings(1, -1, 30, false, null, null, null, null, null, null));
+                () -> new EvaluationSettings(1, -1, 30, false, null, null, null, null, null, null, List.of(), null));
         assertEquals(
                 "workers must be positive and bounded; retries must be non-negative", retries.getMessage());
 
         IllegalArgumentException zeroTimeout = assertThrows(IllegalArgumentException.class,
-                () -> new EvaluationSettings(1, 0, 0, false, null, null, null, null, null, null));
+                () -> new EvaluationSettings(1, 0, 0, false, null, null, null, null, null, null, List.of(), null));
         assertEquals("timeout_seconds must be finite and positive", zeroTimeout.getMessage());
 
         IllegalArgumentException nanTimeout = assertThrows(IllegalArgumentException.class,
-                () -> new EvaluationSettings(1, 0, Double.NaN, false, null, null, null, null, null, null));
+                () -> new EvaluationSettings(1, 0, Double.NaN, false, null, null, null, null, null, null, List.of(), null));
         assertEquals("timeout_seconds must be finite and positive", nanTimeout.getMessage());
     }
 
     @Test
     void coercesOptionalCollaboratorsToDisabledDefaults() {
-        EvaluationSettings settings = new EvaluationSettings(2, 1, 10, true, "run-identity", null, null, null, null, null);
+        EvaluationSettings settings =
+                new EvaluationSettings(2, 1, 10, true, "run-identity", null, null, null, null, null, List.of(), null);
 
         assertSame(EvaluationListener.NOOP, settings.listener());
         assertFalse(settings.budget().enabled());

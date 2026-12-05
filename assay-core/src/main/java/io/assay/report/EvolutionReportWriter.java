@@ -8,12 +8,10 @@ import static io.assay.report.ReportSupport.deltaText;
 import static io.assay.report.ReportSupport.doubleValue;
 import static io.assay.report.ReportSupport.intValue;
 import static io.assay.report.ReportSupport.latencySamples;
-import static io.assay.report.ReportSupport.passRate;
+import static io.assay.report.ReportSupport.percent;
 import static io.assay.report.ReportSupport.rate;
-import static io.assay.report.ReportSupport.rateText;
 import static io.assay.report.ReportSupport.render;
 import static io.assay.report.ReportSupport.renderOptional;
-import static io.assay.report.ReportSupport.renderPercent;
 import static io.assay.report.ReportSupport.sampleCoverage;
 import static io.assay.report.ReportSupport.samples;
 import static io.assay.report.ReportSupport.scoreText;
@@ -183,7 +181,7 @@ final class EvolutionReportWriter {
             Map<String, Object> gate = asMap(rawGate);
             for (Object rawRole : asList(gate.get("roles"))) {
                 report.add("| " + cell(rawRole) + " | "
-                        + renderPercent(gate.get("minimum_hard_pass_rate")) + " | "
+                        + percent(gate.get("minimum_hard_pass_rate")) + " | "
                         + renderOptional(gate.get("maximum_task_regressions")) + " | "
                         + renderOptional(gate.get("maximum_critical_task_regressions")) + " | "
                         + renderOptional(gate.get("minimum_samples")) + " |");
@@ -216,7 +214,7 @@ final class EvolutionReportWriter {
                 Map<String, Object> baseline = asMap(row.get("baseline"));
                 Map<String, Object> candidate = asMap(row.get("candidate"));
                 report.add("| " + role + " | `" + entry.getKey() + "` | "
-                        + rateText(baseline.get("pass_rate")) + " | " + rateText(candidate.get("pass_rate")) + " | "
+                        + percent(baseline.get("pass_rate")) + " | " + percent(candidate.get("pass_rate")) + " | "
                         + deltaText(row.get("pass_rate_delta")) + " | " + scoreText(baseline.get("mean_score"))
                         + " | " + scoreText(candidate.get("mean_score")) + " | "
                         + deltaText(row.get("mean_score_delta")) + " |");
@@ -259,7 +257,7 @@ final class EvolutionReportWriter {
         Map<String, Object> stats = candidateStats.isEmpty() ? baselineStats : candidateStats;
         report.add("| " + role + " | `" + cell(entry.getKey()) + "` | "
                 + cell(stats.getOrDefault("level", "unknown")) + " | "
-                + passRate(baselineStats) + " | " + passRate(candidateStats) + " | "
+                + percent(baselineStats.get("pass_rate")) + " | " + percent(candidateStats.get("pass_rate")) + " | "
                 + (row.get("pass_rate_delta") instanceof Number delta
                         ? Fmt.signedPercent1(delta.doubleValue()) : "missing") + " | "
                 + samples(baselineStats) + " | " + samples(candidateStats) + " |");

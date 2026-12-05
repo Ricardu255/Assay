@@ -1,7 +1,6 @@
 package io.assay.execution;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.assay.runner.JobStatus;
@@ -43,11 +42,10 @@ class JobRunQueueTest {
                     "queue-run",
                     "queue-run",
                     false);
-            Map<String, Object> submitted = first.submit(spec, "queue-key-1");
-            String jobId = (String) submitted.get("job_id");
+            QueuedRun submitted = first.submit(spec, "queue-key-1");
+            String jobId = submitted.jobId();
             waitFor(() -> jobs.find(jobId).map(job -> job.status() == JobStatus.SUCCEEDED).orElse(false));
-            assertFalse(second.submit(spec, "queue-key-1").isEmpty());
-            assertEquals(jobId, second.submit(spec, "queue-key-1").get("job_id"), "idempotent resubmission");
+            assertEquals(jobId, second.submit(spec, "queue-key-1").jobId(), "idempotent resubmission");
 
             try (Results store = stores.get()) {
                 assertEquals(1, store.listRuns().size(), "one run record despite two workers");

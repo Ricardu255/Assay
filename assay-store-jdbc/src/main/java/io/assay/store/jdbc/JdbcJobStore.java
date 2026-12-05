@@ -1,7 +1,6 @@
 package io.assay.store.jdbc;
 
 import io.assay.json.Json;
-import io.assay.runner.IdempotencyConflictException;
 import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
@@ -167,7 +166,7 @@ public final class JdbcJobStore implements JobStore {
         if (key != null) {
             Optional<Job> existing = findByIdempotencyKey(key);
             if (existing.isPresent()) {
-                requireSamePayload(key, existing.get(), payload);
+                JobStore.requireSamePayload(key, existing.get(), payload);
                 return existing.get();
             }
         }
@@ -193,7 +192,7 @@ public final class JdbcJobStore implements JobStore {
             if (key != null) {
                 Optional<Job> existing = findByIdempotencyKey(key);
                 if (existing.isPresent()) {
-                    requireSamePayload(key, existing.get(), payload);
+                    JobStore.requireSamePayload(key, existing.get(), payload);
                     return existing.get();
                 }
             }
@@ -275,7 +274,7 @@ public final class JdbcJobStore implements JobStore {
 
     @Override
     public Optional<Job> claim(String workerId, Duration lease) {
-        String worker = text(workerId, "workerId");
+        String worker = JobStore.requireText(workerId, "workerId");
         if (lease.isNegative() || lease.isZero()) {
             throw new IllegalArgumentException("lease must be positive");
         }
@@ -567,19 +566,6 @@ public final class JdbcJobStore implements JobStore {
                 rows.getString("idempotency_key"),
                 rows.getInt("replay_count"),
                 JdbcSupport.instant(rows.getTimestamp("next_attempt_at")));
-    }
-
-    private static String text(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " must be non-empty");
-        }
-        return value.trim();
-    }
-
-    private static void requireSamePayload(String key, Job existing, Map<String, Object> payload) {
-        if (!Json.canonical(existing.payload()).equals(Json.canonical(payload))) {
-            throw new IdempotencyConflictException(key, existing.id());
-        }
     }
 
     @Override

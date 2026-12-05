@@ -22,14 +22,9 @@ public interface EvaluationListener {
 
     /**
      * Called on a worker thread with the owning run id, so tracing implementations can parent a
-     * case span to its run. The default keeps older listeners working through {@link
-     * #onCaseStarted(EvalCase)}.
+     * case span to its run.
      */
     default void onCaseStarted(String runId, EvalCase evalCase) {
-        onCaseStarted(evalCase);
-    }
-
-    default void onCaseStarted(EvalCase evalCase) {
     }
 
     default void onCaseFinished(CaseResult result) {
@@ -74,12 +69,8 @@ public interface EvaluationListener {
             Map<String, Object> attributes) {
     }
 
-    /** Run-aware batch hook; the default keeps older listeners working. */
+    /** Called when a persisted batch of case results lands in the store. */
     default void onBatchSaved(String runId, int count, long durationNanos) {
-        onBatchSaved(count, durationNanos);
-    }
-
-    default void onBatchSaved(int count, long durationNanos) {
     }
 
     default void onRunFinished(Map<String, Object> summary, long durationNanos) {

@@ -5,6 +5,7 @@ import io.assay.model.EvalCase;
 import io.assay.model.MetricResult;
 import io.assay.model.MetricStatus;
 import io.assay.model.NormalizedTrace;
+import io.assay.support.Errors;
 import io.assay.support.Immutable;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,7 +103,7 @@ public final class MetricEvaluator {
                     ? MetricResult.error(safeName(metric), "metric returned no result")
                     : result;
         } catch (RuntimeException error) {
-            return MetricResult.error(safeName(metric), messageOf(error));
+            return MetricResult.error(safeName(metric), Errors.messageOf(error));
         }
     }
 
@@ -125,7 +126,7 @@ public final class MetricEvaluator {
                     result.threshold(),
                     result.reason());
             case ERROR -> new CheckResult(
-                    "metric", "hard", result.name(), false, null, null, result.reason());
+                    "metric", level(metric), result.name(), false, null, null, result.reason());
             case SKIP, NOT_EVALUATED -> null;
         };
     }
@@ -144,10 +145,6 @@ public final class MetricEvaluator {
         }
     }
 
-    private static String messageOf(RuntimeException error) {
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
-    }
 
     /** The results of one evaluation pass plus the checks they produced. */
     public record Outcome(List<MetricResult> results, List<CheckResult> checks) {

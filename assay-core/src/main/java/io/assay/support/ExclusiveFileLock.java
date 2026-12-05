@@ -49,6 +49,14 @@ public final class ExclusiveFileLock implements AutoCloseable {
             } catch (OverlappingFileLockException error) {
                 channel.close();
                 throw new IllegalStateException("already running: " + description);
+            } catch (IOException error) {
+                // The channel must not leak when tryLock fails.
+                try {
+                    channel.close();
+                } catch (IOException ignored) {
+                    // The primary failure is the one to report.
+                }
+                throw new UncheckedIOException(error);
             }
         } catch (IOException error) {
             throw new UncheckedIOException(error);

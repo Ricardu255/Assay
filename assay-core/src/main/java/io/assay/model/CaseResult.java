@@ -90,10 +90,6 @@ public final class CaseResult implements Jsonable {
         return error;
     }
 
-    public void setError(String error) {
-        this.error = error;
-    }
-
     public Map<String, Object> llmReview() {
         return llmReview;
     }

@@ -42,39 +42,6 @@ public record EvaluationSettings(
         metrics = Immutable.list(metrics);
     }
 
-    /** Backward-compatible constructor for callers that configure metrics but no cache. */
-    public EvaluationSettings(
-            int workers,
-            int retries,
-            double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity,
-            EvaluationListener listener,
-            EvaluationBudget budget,
-            RetryPolicy retryPolicy,
-            CircuitBreaker adapterBreaker,
-            CircuitBreaker reviewerBreaker,
-            List<Metric> metrics) {
-        this(workers, retries, timeoutSeconds, collectFewShot, runIdentity, listener, budget, retryPolicy,
-                adapterBreaker, reviewerBreaker, metrics, null);
-    }
-
-    /** Backward-compatible constructor for callers that configure neither metrics nor a cache. */
-    public EvaluationSettings(
-            int workers,
-            int retries,
-            double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity,
-            EvaluationListener listener,
-            EvaluationBudget budget,
-            RetryPolicy retryPolicy,
-            CircuitBreaker adapterBreaker,
-            CircuitBreaker reviewerBreaker) {
-        this(workers, retries, timeoutSeconds, collectFewShot, runIdentity, listener, budget, retryPolicy,
-                adapterBreaker, reviewerBreaker, List.of(), null);
-    }
-
     /**
      * Upper bound for one case including retries and their expected backoff.
      *
@@ -201,6 +168,8 @@ public record EvaluationSettings(
                 EvaluationBudget.disabled(),
                 RetryPolicy.none(),
                 CircuitBreaker.disabled(),
-                CircuitBreaker.disabled());
+                CircuitBreaker.disabled(),
+                List.of(),
+                null);
     }
 }

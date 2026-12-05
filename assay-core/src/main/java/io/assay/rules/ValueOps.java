@@ -147,9 +147,10 @@ public final class ValueOps {
             }
             if (current instanceof Map<?, ?> map) {
                 current = map.containsKey(part) ? map.get(part) : MISSING;
-            } else if (current instanceof List<?> list && isDigits(part)) {
-                int index = Integer.parseInt(part);
-                current = index < list.size() ? list.get(index) : MISSING;
+            } else if (current instanceof List<?> list && isDigits(part) && part.length() <= 18) {
+                // Digit runs beyond long range can never be a valid index; they are simply missing.
+                long index = Long.parseLong(part);
+                current = index < list.size() ? list.get((int) index) : MISSING;
             } else {
                 return MISSING;
             }

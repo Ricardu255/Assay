@@ -119,4 +119,25 @@ class CompareGateTest {
         assertThrows(IllegalArgumentException.class, () -> CompareGate.fromDict(Map.of("min_pass_rate", 0.9)));
         assertThrows(IllegalArgumentException.class, () -> CompareGate.fromDict(Map.of("minimum_hard_pass_rate", 1.5)));
     }
+
+    /** 0.9 - 0.87 is 0.030000000000000027 in binary floating point; a decimal threshold must hold. */
+    @Test
+    void decimalDropThresholdsSurviveFloatingPointRepresentation() {
+        CompareGate gate = new CompareGate(
+                1, null, 0.03, null, null, null, null, null, null, Map.of(), Map.of(), false);
+        CompareGate.GateOutcome outcome = gate.evaluate(
+                metrics(0.9, 0, null, null), metrics(0.87, 0, null, null), transitions(0, 0), Map.of());
+        assertEquals("PASS", outcome.status(), outcome.violations().toString());
+    }
+
+    @Test
+    void decimalUpperBoundThresholdsSurviveFloatingPointRepresentation() {
+        Map<String, Object> candidate = metrics(1.0, 0, 100.0, 0.001);
+        candidate.put("mean_latency_ms", 1000.0000000000001);
+        CompareGate gate = new CompareGate(
+                1, null, null, null, null, 1000.0, null, null, null, Map.of(), Map.of(), false);
+        CompareGate.GateOutcome outcome = gate.evaluate(
+                metrics(1.0, 0, 100.0, 0.001), candidate, transitions(0, 0), Map.of());
+        assertEquals("PASS", outcome.status(), outcome.violations().toString());
+    }
 }

@@ -5,6 +5,7 @@ import io.assay.model.EvolutionPolicy;
 import io.assay.model.MetricObjective;
 import io.assay.model.QualityGate;
 import io.assay.model.ScenarioGate;
+import io.assay.report.Fmt;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,9 @@ import java.util.Objects;
 
 /** Applies the configured policy to three dataset comparisons and returns a verdict plus evidence. */
 final class EvolutionPolicyEvaluator {
+
+    /** Absorbs floating-point representation error so decimal thresholds behave as written. */
+    private static final double METRIC_EPSILON = 1e-12;
 
     private final EvolutionPolicy policy;
 
@@ -69,7 +73,7 @@ final class EvolutionPolicyEvaluator {
                         > 0) {
             rollback.add("regression: candidate has hard failures");
         }
-        if (EvolutionSupport.doubleValue(regression.get("hard_pass_rate_delta")) < 0) {
+        if (EvolutionSupport.doubleValue(regression.get("hard_pass_rate_delta")) < -METRIC_EPSILON) {
             rollback.add("regression: hard pass rate decreased");
         }
         if (EvolutionSupport.intValue(regression.get("soft_warning_delta"))
@@ -87,7 +91,7 @@ final class EvolutionPolicyEvaluator {
             rollback.add("holdout: candidate has hard failures");
         }
         if (EvolutionSupport.doubleValue(holdout.get("hard_pass_rate_delta"))
-                < -policy.maxHoldoutHardPassDrop()) {
+                < -(policy.maxHoldoutHardPassDrop() + METRIC_EPSILON)) {
             rollback.add("holdout: hard pass rate exceeded the allowed drop");
         }
         if (EvolutionSupport.intValue(holdout.get("soft_warning_delta"))
@@ -123,12 +127,12 @@ final class EvolutionPolicyEvaluator {
         }
         if (gate.minimumHardPassRate() != null
                 && EvolutionSupport.doubleValue(candidateMetrics.get("hard_pass_rate"))
-                        < gate.minimumHardPassRate()) {
+                        < gate.minimumHardPassRate() - METRIC_EPSILON) {
             rollback.add(role + "/" + gate.scenario()
                     + ": hard pass rate is below the configured minimum");
         }
         if (EvolutionSupport.doubleValue(scenario.get("hard_pass_rate_delta"))
-                < -gate.maximumHardPassRateDrop()) {
+                < -(gate.maximumHardPassRateDrop() + METRIC_EPSILON)) {
             rollback.add(role + "/" + gate.scenario()
                     + ": hard pass rate exceeded the allowed drop");
         }
@@ -168,10 +172,11 @@ final class EvolutionPolicyEvaluator {
             List<String> rollback) {
         double passRate = EvolutionSupport.doubleValue(
                 EvolutionSupport.asMap(comparison.get("candidate")).get("hard_pass_rate"));
-        if (gate.minimumHardPassRate() != null && passRate < gate.minimumHardPassRate()) {
-            rollback.add(role + ": hard pass rate " + EvolutionSupport.percent(passRate)
+        if (gate.minimumHardPassRate() != null
+                && passRate < gate.minimumHardPassRate() - METRIC_EPSILON) {
+            rollback.add(role + ": hard pass rate " + Fmt.percent1(passRate)
                     + " is below the minimum "
-                    + EvolutionSupport.percent(gate.minimumHardPassRate()));
+                    + Fmt.percent1(gate.minimumHardPassRate()));
         }
         int regressions = EvolutionSupport.intValue(transitions.get("regressed_count"));
         if (gate.maximumTaskRegressions() != null
@@ -224,17 +229,17 @@ final class EvolutionPolicyEvaluator {
             List<String> reject,
             List<String> improvementEvidence) {
         double candidateNumeric = EvolutionSupport.doubleValue(candidateValue);
-        if (objective.maximum() != null && candidateNumeric > objective.maximum()) {
+        if (objective.maximum() != null && candidateNumeric > objective.maximum() + METRIC_EPSILON) {
             rollback.add(role + "/" + objective.name() + ": " + candidateNumeric
                     + " exceeds the absolute maximum " + objective.maximum());
         }
         double delta = improvement(
                 EvolutionSupport.doubleValue(baselineValue), candidateNumeric, objective.direction());
-        if (delta < -objective.maximumRegression()) {
+        if (delta < -(objective.maximumRegression() + METRIC_EPSILON)) {
             rollback.add(role + "/" + objective.name() + ": exceeded maximum regression");
         }
         if ("improvement".equals(role)) {
-            if (delta < objective.minimumImprovement()) {
+            if (delta < objective.minimumImprovement() - METRIC_EPSILON) {
                 reject.add("improvement/" + objective.name() + ": minimum improvement not met");
             } else if (delta > 0) {
                 improvementEvidence.add("objective improved: " + objective.name());

@@ -1,5 +1,8 @@
 server:
   port: 8080
+  # Loopback by default; expose beyond localhost by overriding this AND configuring
+  # assay.server.auth-tokens (startup fails otherwise).
+  address: 127.0.0.1
 
 assay:
   server:

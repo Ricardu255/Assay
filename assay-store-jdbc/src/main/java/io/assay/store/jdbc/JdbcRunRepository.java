@@ -1,6 +1,7 @@
 package io.assay.store.jdbc;
 
 import io.assay.json.Json;
+import io.assay.store.Results;
 import io.assay.support.Names;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -9,7 +10,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +49,9 @@ final class JdbcRunRepository {
                     if (!Objects.equals(existing.get("adapter"), adapter)
                             || !Objects.equals(existing.get("suite"), suite)
                             || !Objects.equals(existing.get("source"), source)
-                            || !Json.normalize(withoutCaseCount(JdbcSupport.asMap(existing.get("metadata_json"))))
-                                    .equals(Json.normalize(withoutCaseCount(metadata)))) {
+                            || !Json.normalize(Results.metadataWithoutDerivedFields(
+                                            JdbcSupport.asMap(existing.get("metadata_json"))))
+                                    .equals(Json.normalize(Results.metadataWithoutDerivedFields(metadata)))) {
                         throw new IllegalArgumentException("resume run identity or execution configuration changed");
                     }
                     if (caseManifest != null) {
@@ -94,38 +95,8 @@ final class JdbcRunRepository {
                 savedCount = rows.getInt(1);
             }
         }
-        if (stored.isEmpty() && savedCount > 0) {
-            throw new IllegalArgumentException("cannot safely resume a legacy run without case identities");
-        }
-        List<String> missing = new ArrayList<>();
-        for (String caseId : stored.keySet()) {
-            if (!caseManifest.containsKey(caseId)) {
-                missing.add(caseId);
-            }
-        }
-        List<String> changed = new ArrayList<>();
-        for (Map.Entry<String, String> entry : stored.entrySet()) {
-            if (caseManifest.containsKey(entry.getKey())
-                    && !caseManifest.get(entry.getKey()).equals(entry.getValue())) {
-                changed.add(entry.getKey());
-            }
-        }
-        missing.sort(Comparator.naturalOrder());
-        changed.sort(Comparator.naturalOrder());
-        if (!missing.isEmpty() || !changed.isEmpty()) {
-            List<String> details = new ArrayList<>();
-            if (!missing.isEmpty()) {
-                details.add("missing case_id: " + String.join(", ", missing));
-            }
-            if (!changed.isEmpty()) {
-                details.add("changed case_id: " + String.join(", ", changed));
-            }
-            throw new IllegalArgumentException("resume dataset changed; " + String.join("; ", details));
-        }
-        Map<String, String> merged = new LinkedHashMap<>(stored);
-        for (Map.Entry<String, String> entry : caseManifest.entrySet()) {
-            merged.putIfAbsent(entry.getKey(), entry.getValue());
-        }
+        Map<String, String> merged =
+                Results.reconcileResumeManifest(stored, savedCount, caseManifest);
         writeManifest(connection, runId, merged);
     }
 
@@ -267,12 +238,5 @@ final class JdbcRunRepository {
         run.put("finished_at", finishedAt == null ? null : finishedAt.toInstant().toString());
         run.put("metadata_json", Json.parseObject(rows.getString(8)));
         return run;
-    }
-
-    private static Map<String, Object> withoutCaseCount(Map<String, Object> metadata) {
-        Map<String, Object> result = new LinkedHashMap<>(metadata);
-        result.remove("case_count");
-        result.remove("dataset_hash");
-        return result;
     }
 }

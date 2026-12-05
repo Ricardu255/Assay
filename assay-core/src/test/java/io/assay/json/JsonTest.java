@@ -132,4 +132,33 @@ class JsonTest {
     void numbersBeyondLongRangeStillRoundTripAsNumbers() {
         assertTrue(Json.write(Json.parse("1e400")).contains("Infinity"));
     }
+
+    /** Exotic numbers must not hit the generic Number branch and be silently truncated to long. */
+    @Test
+    void normalizesExoticNumbersWithoutSilentTruncation() {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("cost", new java.math.BigDecimal("0.5"));
+        value.put("count", new java.math.BigInteger("42"));
+
+        Object normalized = Json.normalize(value);
+
+        assertEquals(0.5, ((Map<?, ?>) normalized).get("cost"));
+        assertEquals(42L, ((Map<?, ?>) normalized).get("count"));
+    }
+
+    /** Hostile nesting overflows the stack instead of throwing, so it needs an explicit limit. */
+    @Test
+    void rejectsNestingBeyondTheSafetyLimit() {
+        StringBuilder deep = new StringBuilder();
+        for (int index = 0; index < 10_000; index++) {
+            deep.append('[');
+        }
+        assertThrows(JsonException.class, () -> Json.parse(deep.toString()));
+    }
+
+    @Test
+    void rejectsALeadingPlusAsAnInvalidNumber() {
+        assertThrows(JsonException.class, () -> Json.parse("+1"));
+        assertThrows(JsonException.class, () -> Json.parse("-"));
+    }
 }

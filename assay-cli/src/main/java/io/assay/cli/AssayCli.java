@@ -396,7 +396,7 @@ public final class AssayCli {
         }
         OpenAiCompatibleReviewer configured = OpenAiCompatibleReviewer.fromEnvironment();
         if (configured == null) {
-            throw new CommandLine.UsageException("--use-llm requires ASSAY_MODEL", 1, false);
+            throw new CommandLine.UsageException("--use-llm requires ASSAY_MODEL", 2, false);
         }
         return configured;
     }
@@ -483,7 +483,7 @@ public final class AssayCli {
         if (!"none".equals(args.string("ai-provider"))) {
             reviewer = OpenAiCompatibleReviewer.fromEnvironment();
             if (reviewer == null) {
-                throw new CommandLine.UsageException("AI selection requires ASSAY_MODEL", 1, false);
+                throw new CommandLine.UsageException("AI selection requires ASSAY_MODEL", 2, false);
             }
         }
         TestSelection selection =

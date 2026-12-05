@@ -77,8 +77,9 @@ class EvaluationRetryAndBreakerTest {
                             false);
         }
 
-        assertEquals(3, summary.get("case_count"));
-        assertEquals(3, summary.get("hard_failures"));
+        assertEquals(2, summary.get("case_count"));
+        assertEquals(2, summary.get("hard_failures"), "skipped cases must not become hard failures");
+        assertEquals(1, summary.get("skipped_case_count"), "the case blocked by the open breaker is skipped");
         assertEquals(2, calls.get(), "the third case must fail fast without calling the adapter");
         Map<String, Object> circuit = asMap(summary.get("circuit_breaker"));
         assertEquals("OPEN", asMap(circuit.get("adapter")).get("state"));
@@ -94,16 +95,13 @@ class EvaluationRetryAndBreakerTest {
                 adapter,
                 store,
                 null,
-                1,
-                retries,
-                30,
-                false,
-                null,
-                EvaluationListener.NOOP,
-                EvaluationBudget.disabled(),
-                retryPolicy,
-                adapterBreaker,
-                CircuitBreaker.disabled());
+                EvaluationSettings.builder()
+                        .workers(1)
+                        .retries(retries)
+                        .timeoutSeconds(30)
+                        .retryPolicy(retryPolicy)
+                        .adapterBreaker(adapterBreaker)
+                        .build());
     }
 
     @SuppressWarnings("unchecked")

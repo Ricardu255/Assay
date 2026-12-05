@@ -1,5 +1,6 @@
 package io.assay.runner;
 
+import io.assay.json.Json;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +28,21 @@ public interface JobStore extends AutoCloseable {
 
     /** Upper bound enforced by stores so a listing cannot scan an unbounded queue. */
     int MAX_LIST_LIMIT = 500;
+
+    /** Validates a required non-blank identifier or worker field, returning its trimmed value. */
+    static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " must be non-empty");
+        }
+        return value.trim();
+    }
+
+    /** Rejects reuse of an idempotency key for a different canonical payload. */
+    static void requireSamePayload(String key, Job existing, Map<String, Object> payload) {
+        if (!Json.canonical(existing.payload()).equals(Json.canonical(payload))) {
+            throw new IdempotencyConflictException(key, existing.id());
+        }
+    }
 
     /** Submit without an idempotency key. */
     default Job submit(Map<String, Object> payload, int maxAttempts) {

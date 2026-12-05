@@ -23,7 +23,7 @@ final class AttackCommand {
     static int run(CommandLine.Namespace args) {
         LlmJudge judge = JudgeOptions.resolve(args);
         if (judge == null) {
-            throw new CommandLine.UsageException("attack requires ASSAY_MODEL", 1, false);
+            throw new CommandLine.UsageException("attack requires ASSAY_MODEL", 2, false);
         }
         AttackSettings settings;
         List<EvalCase> cases;

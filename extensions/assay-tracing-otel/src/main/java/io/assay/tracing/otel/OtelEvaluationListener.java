@@ -163,11 +163,6 @@ public final class OtelEvaluationListener implements EvaluationListener {
     }
 
     @Override
-    public void onBatchSaved(int count, long durationNanos) {
-        batchSpan(null, count, durationNanos);
-    }
-
-    @Override
     public void onBatchSaved(String runId, int count, long durationNanos) {
         batchSpan(runId, count, durationNanos);
     }

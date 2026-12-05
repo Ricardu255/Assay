@@ -1,6 +1,8 @@
 package io.assay.store.jdbc;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -65,11 +67,38 @@ final class JdbcSchema {
             statement.execute("""
                     create table if not exists assay_lock (
                       run_id varchar(128) primary key,
-                      acquired_at timestamp not null
+                      acquired_at timestamp not null,
+                      holder_id varchar(64) not null
                     )
                     """);
+            // Lock rows written before holder-based takeover predate holder_id; add it without a reset.
+            // Metadata checks keep the DDL valid on H2, PostgreSQL and MySQL (which rejects
+            // ADD COLUMN IF NOT EXISTS).
+            ensureColumn(connection, statement, "holder_id", "varchar(64)");
         } catch (SQLException error) {
             throw new IllegalStateException("cannot initialize JDBC store schema", error);
+        }
+    }
+
+    private static void ensureColumn(
+            Connection connection, Statement statement, String column, String definition)
+            throws SQLException {
+        if (hasColumn(connection, column)) {
+            return;
+        }
+        statement.execute("alter table assay_lock add column " + column + " " + definition);
+    }
+
+    private static boolean hasColumn(Connection connection, String column) throws SQLException {
+        try (Statement probe = connection.createStatement();
+                ResultSet rows = probe.executeQuery("select * from assay_lock where 1 = 0")) {
+            ResultSetMetaData meta = rows.getMetaData();
+            for (int index = 1; index <= meta.getColumnCount(); index++) {
+                if (column.equalsIgnoreCase(meta.getColumnName(index))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

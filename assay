@@ -24,7 +24,8 @@ if [ ! -f "$ASSAY_JAR" ]; then
   mvn -q -DskipTests package
   ASSAY_JAR=app/target/assay.jar
 fi
+ASSAY_JAVA_OPTS='-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8'
 if [ "$#" -eq 0 ]; then
-  exec java -jar "$ASSAY_JAR" demo
+  exec java $ASSAY_JAVA_OPTS -jar "$ASSAY_JAR" demo
 fi
-exec java -jar "$ASSAY_JAR" "$@"
+exec java $ASSAY_JAVA_OPTS -jar "$ASSAY_JAR" "$@"

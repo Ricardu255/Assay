@@ -101,6 +101,12 @@ public final class Json {
         if (value instanceof Double || value instanceof Float) {
             return value;
         }
+        if (value instanceof BigDecimal decimal) {
+            return decimal.doubleValue();
+        }
+        if (value instanceof BigInteger bigInteger) {
+            return bigInteger.longValue();
+        }
         if (value instanceof Number) {
             return ((Number) value).longValue();
         }
@@ -133,12 +139,6 @@ public final class Json {
         }
         if (value instanceof Enum<?> enumValue) {
             return enumValue.name();
-        }
-        if (value instanceof BigDecimal decimal) {
-            return decimal.doubleValue();
-        }
-        if (value instanceof BigInteger bigInteger) {
-            return bigInteger.longValue();
         }
         return String.valueOf(value);
     }

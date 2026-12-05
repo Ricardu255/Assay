@@ -2,6 +2,7 @@ package io.assay.synth;
 
 import io.assay.metrics.LlmJudge;
 import io.assay.model.Values;
+import io.assay.support.Errors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,9 @@ public final class Synthesizer {
     private static final int MAX_EXPECTED_CHARS = 4_000;
     private static final int CONTEXT_EXCERPT_CHARS = 400;
 
+    /** A run that fails this many candidates in a row is not experiencing a transient blip. */
+    private static final int MAX_CONSECUTIVE_JUDGE_FAILURES = 3;
+
     private final LlmJudge judge;
     private final SynthesisSettings settings;
     private final Random random;
@@ -33,6 +37,7 @@ public final class Synthesizer {
     private int caseCounter;
     private int duplicates;
     private int discarded;
+    private int judgeFailures;
 
     public Synthesizer(LlmJudge judge, SynthesisSettings settings) {
         if (judge == null) {
@@ -62,20 +67,36 @@ public final class Synthesizer {
                     if (budgetExhausted || cases.size() >= settings.limits().maxCases()) {
                         break outer;
                     }
-                    Filtered filtered = filter(chunk, generated);
-                    if (filtered == null || filtered.quality() < settings.quality().threshold()) {
+                    try {
+                        Filtered filtered = filter(chunk, generated);
+                        if (filtered == null || filtered.quality() < settings.quality().threshold()) {
+                            discarded++;
+                            continue;
+                        }
+                        Evolved evolved = evolve(chunk, filtered.generated());
+                        if (deduplicator.isDuplicate(evolved.input())) {
+                            duplicates++;
+                            continue;
+                        }
+                        cases.add(caseOf(evolved, filtered.quality(), document.name(), chunk.text()));
+                        judgeFailures = 0;
+                    } catch (RuntimeException failure) {
+                        // One transient LLM failure must not waste every call already spent; a
+                        // persistent failure aborts with the partial report instead of losing it.
+                        judgeFailures++;
                         discarded++;
-                        continue;
+                        if (judgeFailures >= MAX_CONSECUTIVE_JUDGE_FAILURES) {
+                            throw new SynthesisAbortedException(failure, partialReport(cases));
+                        }
                     }
-                    Evolved evolved = evolve(chunk, filtered.generated());
-                    if (deduplicator.isDuplicate(evolved.input())) {
-                        duplicates++;
-                        continue;
-                    }
-                    cases.add(caseOf(evolved, filtered.quality(), document.name(), chunk.text()));
                 }
             }
         }
+        return new SynthesisReport(
+                cases, duplicates, discarded, calls, inputTokens, outputTokens, budgetExhausted);
+    }
+
+    private SynthesisReport partialReport(List<SyntheticCase> cases) {
         return new SynthesisReport(
                 cases, duplicates, discarded, calls, inputTokens, outputTokens, budgetExhausted);
     }
@@ -202,7 +223,7 @@ public final class Synthesizer {
         try {
             response = judge.evaluate(prompt);
         } catch (RuntimeException error) {
-            throw new IllegalStateException("synthesis judge failed: " + messageOf(error), error);
+            throw new IllegalStateException("synthesis judge failed: " + Errors.messageOf(error), error);
         }
         calls++;
         inputTokens += response.inputTokens();
@@ -242,10 +263,6 @@ public final class Synthesizer {
         return value == null ? "" : String.valueOf(value).trim();
     }
 
-    private static String messageOf(RuntimeException error) {
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
-    }
 
     private record Generated(String input, String expected) {
     }

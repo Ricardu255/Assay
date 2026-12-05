@@ -18,10 +18,10 @@ class DatasetHashTest {
         reordered.put("C2", "h2");
         reordered.put("C1", "h1");
 
-        String hash = EvaluationEngine.datasetHash(first);
+        String hash = RunIdentity.datasetHash(first);
 
         assertEquals(64, hash.length());
-        assertEquals(hash, EvaluationEngine.datasetHash(reordered));
-        assertNotEquals(hash, EvaluationEngine.datasetHash(Map.of("C1", "h2", "C2", "h2")));
+        assertEquals(hash, RunIdentity.datasetHash(reordered));
+        assertNotEquals(hash, RunIdentity.datasetHash(Map.of("C1", "h2", "C2", "h2")));
     }
 }

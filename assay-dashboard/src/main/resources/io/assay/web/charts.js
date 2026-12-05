@@ -92,45 +92,74 @@
     return `<div class="donut-wrap"><svg class="donut" viewBox="0 0 ${size} ${size}" role="img" aria-label="${escape(options.label || "环形图")}">${circles}<text x="${size / 2}" y="${size / 2 - 2}" text-anchor="middle" class="donut-value">${escape(options.centerValue ?? total)}</text><text x="${size / 2}" y="${size / 2 + 17}" text-anchor="middle" class="donut-label">${escape(options.centerLabel || "合计")}</text></svg><div class="chart-legend">${segments.map((segment) => `<div class="chart-legend-row"><span class="chart-legend-label"><span class="chart-dot" style="background:${segment.color || COLORS.info}"></span>${escape(segment.label)}</span><strong class="number">${escape(formatValue(segment.value, options.format || "number"))}</strong></div>`).join("")}</div></div>`;
   }
 
-  /** Line chart with a light area fill, grid, dots and accessible tooltips. */
+  /**
+   * Line chart with a light area fill, grid, dots and accessible tooltips.
+   *
+   * <p>Pass {@code points} for one series, or {@code series: [{ label, color, points }]} for
+   * multiple lines sharing one scale. A multi-series chart gets a legend.
+   */
   function lineChart(options = {}) {
-    const points = (Array.isArray(options.points) ? options.points : []).filter(Boolean);
-    const valid = points.map((point, index) => ({ point, index, value: number(point.value) }))
-      .filter((item) => item.value !== null);
-    if (!valid.length) return empty(options.empty);
+    const palette = [COLORS.neutral, COLORS.info, COLORS.warning, COLORS.bad];
+    const raw = Array.isArray(options.series) && options.series.length
+      ? options.series
+      : [{ label: options.label || "", color: options.color, points: options.points }];
+    const series = raw
+      .map((item, index) => ({
+        label: item.label || "",
+        color: item.color || (raw.length === 1 ? "var(--chart-good)" : palette[index % palette.length]),
+        points: (Array.isArray(item.points) ? item.points : []).filter(Boolean)
+      }))
+      .filter((item) => item.points.length);
+    if (!series.length) return empty(options.empty);
+    const length = Math.max(...series.map((item) => item.points.length));
+    const labelsPoints = series[0].points;
     const width = number(options.width) || 560;
     const height = number(options.height) || 190;
     const padX = 38;
     const padTop = 14;
     const padBottom = 28;
+    const values = series.flatMap((item) => item.points.map((point) => number(point.value)))
+      .filter((value) => value !== null);
     const min = number(options.min) ?? 0;
-    const max = number(options.max) ?? 1;
+    const max = number(options.max) ?? (series.length > 1 ? Math.max(...values, 1) : 1);
     const span = Math.max(0.000001, max - min);
-    const x = (index) => padX + (points.length <= 1 ? (width - 2 * padX) / 2 : index * (width - 2 * padX) / (points.length - 1));
+    const x = (index) => padX + (length <= 1 ? (width - 2 * padX) / 2 : index * (width - 2 * padX) / (length - 1));
     const y = (value) => padTop + (1 - (value - min) / span) * (height - padTop - padBottom);
-    const segments = [];
-    let current = "";
-    points.forEach((point, index) => {
-      const value = number(point.value);
-      if (value === null) {
-        if (current) { segments.push(current); current = ""; }
-        return;
-      }
-      current += `${current ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)} `;
-    });
-    if (current) segments.push(current);
-    const path = segments.join(" ").trim();
-    const area = valid.length === points.length && points.length > 1
-      ? `${path} L${x(points.length - 1).toFixed(1)} ${height - padBottom} L${x(0).toFixed(1)} ${height - padBottom} Z`
+    const paths = series.map((item) => {
+      const segments = [];
+      let current = "";
+      item.points.forEach((point, index) => {
+        const value = number(point.value);
+        if (value === null) {
+          if (current) { segments.push(current); current = ""; }
+          return;
+        }
+        current += `${current ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)} `;
+      });
+      if (current) segments.push(current);
+      return { series: item, path: segments.join(" ").trim() };
+    }).filter((item) => item.path);
+    const single = series.length === 1;
+    const area = single && series[0].points.every((point) => number(point.value) !== null) && length > 1
+      ? `${paths[0].path} L${x(length - 1).toFixed(1)} ${height - padBottom} L${x(0).toFixed(1)} ${height - padBottom} Z`
       : "";
     const format = options.format || "percent";
     const grid = [0, 0.5, 1].map((ratio) => {
       const value = min + span * ratio;
       return `<line x1="${padX}" y1="${y(value)}" x2="${width - padX}" y2="${y(value)}" class="trend-grid"/><text x="${padX - 6}" y="${y(value) + 3}" text-anchor="end" class="trend-label">${escape(formatValue(value, format))}</text>`;
     }).join("");
-    const dots = valid.map((item) => `<circle cx="${x(item.index)}" cy="${y(item.value)}" r="3.5" class="trend-dot"><title>${escape(item.point.label)}: ${escape(formatValue(item.point.value, format))}</title></circle>`).join("");
-    const labels = points.map((point, index) => `<text x="${x(index)}" y="${height - 6}" text-anchor="middle" class="trend-label">${escape(point.label)}</text>`).join("");
-    return `<svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escape(options.label || "折线图")}">${grid}${area ? `<path d="${area}" class="trend-area"/>` : ""}<path d="${path}" class="trend-line"/>${dots}${labels}</svg>${options.summary || ""}`;
+    const dots = series.flatMap((item) => item.points.map((point, index) => {
+      const value = number(point.value);
+      if (value === null) return "";
+      const prefix = item.label ? `${item.label} · ` : "";
+      return `<circle cx="${x(index)}" cy="${y(value)}" r="3.5" class="trend-dot" style="fill:${item.color}"><title>${escape(prefix)}${escape(point.label)}: ${escape(formatValue(value, format))}</title></circle>`;
+    })).join("");
+    const labels = labelsPoints.map((point, index) => `<text x="${x(index)}" y="${height - 6}" text-anchor="middle" class="trend-label">${escape(point.label)}</text>`).join("");
+    const lines = paths.map((item) => `<path d="${item.path}" class="trend-line" style="stroke:${item.series.color}"/>`).join("");
+    const legend = series.length > 1
+      ? legendHtml(series.map((item) => ({ label: item.label, color: item.color })), format)
+      : "";
+    return `<svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escape(options.label || "折线图")}">${grid}${area ? `<path d="${area}" class="trend-area" style="fill:${series[0].color}"/>` : ""}${lines}${dots}${labels}</svg>${legend}${options.summary || ""}`;
   }
 
   /** Single stacked bar with a legend. Best for state transitions. */

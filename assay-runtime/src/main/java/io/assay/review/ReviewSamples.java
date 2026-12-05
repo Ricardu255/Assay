@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -70,14 +69,14 @@ public final class ReviewSamples {
         }
 
         Map<String, Object> promoted = new LinkedHashMap<>(record);
-        String caseId = textOf(firstTruthy(promoted.get("id"), promoted.get("case_id"), "")).strip();
+        String caseId = Values.pythonText(Values.firstTruthy(promoted.get("id"), promoted.get("case_id"), "")).strip();
         if (caseId.isEmpty()) {
             throw new IllegalArgumentException("review sample requires a non-empty id");
         }
         Map<String, Object> metadata = new LinkedHashMap<>(asMap(promoted.get("metadata")));
         List<Object> history = new ArrayList<>(asList(metadata.get("review_history")));
         Object previous = metadata.get("human_review_outcome");
-        if (truthy(previous) && history.isEmpty()) {
+        if (Values.truthy(previous) && history.isEmpty()) {
             Map<String, Object> prior = new LinkedHashMap<>();
             prior.put("outcome", previous);
             prior.put("conclusion", metadata.get("gold_correction"));
@@ -125,11 +124,11 @@ public final class ReviewSamples {
                 rows.add(Json.parseObject(line));
             }
         }
-        String recordId = textOf(firstTruthy(record.get("id"), record.get("case_id")));
+        String recordId = Values.pythonText(Values.firstTruthy(record.get("id"), record.get("case_id")));
         boolean replaced = false;
         for (int index = 0; index < rows.size(); index++) {
             Map<String, Object> row = rows.get(index);
-            if (textOf(firstTruthy(row.get("id"), row.get("case_id"))).equals(recordId)) {
+            if (Values.pythonText(Values.firstTruthy(row.get("id"), row.get("case_id"))).equals(recordId)) {
                 rows.set(index, new LinkedHashMap<>(record));
                 replaced = true;
                 break;
@@ -143,53 +142,6 @@ public final class ReviewSamples {
             content.append(Json.write(row)).append('\n');
         }
         AtomicFiles.writeText(path, content.toString());
-    }
-
-    /** The first truthy operand, or the last one when none is truthy. */
-    private static Object firstTruthy(Object... values) {
-        if (values.length == 0) {
-            return null;
-        }
-        for (Object value : values) {
-            if (truthy(value)) {
-                return value;
-            }
-        }
-        return values[values.length - 1];
-    }
-
-    /** Truthiness over the JSON-shaped value set. */
-    private static boolean truthy(Object value) {
-        if (value == null) {
-            return false;
-        }
-        if (value instanceof Boolean flag) {
-            return flag;
-        }
-        if (value instanceof String text) {
-            return !text.isEmpty();
-        }
-        if (value instanceof Number number) {
-            return number.doubleValue() != 0;
-        }
-        if (value instanceof Map<?, ?> map) {
-            return !map.isEmpty();
-        }
-        if (value instanceof Collection<?> collection) {
-            return !collection.isEmpty();
-        }
-        return true;
-    }
-
-    /** Renders a value as text. */
-    private static String textOf(Object value) {
-        if (value == null) {
-            return "None";
-        }
-        if (value instanceof Boolean flag) {
-            return flag ? "True" : "False";
-        }
-        return String.valueOf(value);
     }
 
     private static String text(Object value) {

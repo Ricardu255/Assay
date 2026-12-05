@@ -2,6 +2,7 @@ package io.assay.model;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,68 @@ public final class Values {
     @SuppressWarnings("unchecked")
     public static List<Object> asList(Object value) {
         return value instanceof List<?> ? (List<Object>) value : new ArrayList<>();
+    }
+
+    /** Reads a non-empty string field, rejecting wrong types and blank values. */
+    public static String string(Map<String, Object> values, String key, String fallback) {
+        Object value = values.getOrDefault(key, fallback);
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException(key + " must be a non-empty string");
+        }
+        return text;
+    }
+
+    /**
+     * Python truthiness for JSON-shaped values, used by trace adapters that mirror Python
+     * serialization: null, blank strings, zero numbers, and empty containers are false.
+     */
+    public static boolean truthy(Object value) {
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        if (value instanceof String text) {
+            return !text.isEmpty();
+        }
+        if (value instanceof Number number) {
+            return number.doubleValue() != 0;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return !map.isEmpty();
+        }
+        if (value instanceof Collection<?> collection) {
+            return !collection.isEmpty();
+        }
+        return true;
+    }
+
+    /**
+     * Renders a value the way Python's {@code str()} does for the shapes found in traces:
+     * {@code None}, {@code True}/{@code False}, and plain text for everything else.
+     */
+    public static String pythonText(Object value) {
+        if (value == null) {
+            return "None";
+        }
+        if (value instanceof Boolean flag) {
+            return flag ? "True" : "False";
+        }
+        return String.valueOf(value);
+    }
+
+    /** Returns the first truthy operand, or the last one when none is truthy. */
+    public static Object firstTruthy(Object... values) {
+        if (values.length == 0) {
+            return null;
+        }
+        for (Object value : values) {
+            if (truthy(value)) {
+                return value;
+            }
+        }
+        return values[values.length - 1];
     }
 
     static double doubleField(Map<String, Object> values, String field, double fallback) {

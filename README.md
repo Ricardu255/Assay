@@ -173,7 +173,7 @@ curl -s -X POST http://127.0.0.1:8080/api/runs \
 - 执行参数：`workers`、`retries`、`timeout-seconds`、`collect-few-shot`；存储与报告目录通过 `assay.server.store`、`assay.server.output` 配置。
 - 指标：请求体可带 `metrics_preset`（如 `agent-safety`）或 `metrics_file`（指标 JSON 的路径），两者互斥；`metrics_file` 里的 `geval` 需要 server 进程能读到 `ASSAY_MODEL`。
 - 结果合并：队列 worker 会把本次 summary 写入 `<output>/<run_id>/run-summary.json`，GET 详情时与持久化的 run 记录合并，返回 `hard_failures`、`case_count`、`budget`、`retry_policy`、`circuit_breaker`、`metric_stats` 等字段。
-- 鉴权：配置 `assay.server.auth-tokens`（列表）后，除 `GET /api/ping`、`GET /actuator/health`、`GET /actuator/info` 外的接口都要求 `X-API-Key: <token>` 或 `Authorization: Bearer <token>`，token 使用常量时间比较；列表为空时保持本地开放模式。未授权请求返回 401 ProblemDetail。设置 `assay.server.fail-on-insecure-binding=true` 后，非 loopback 绑定且 token 为空会直接拒绝启动。
+- 鉴权与绑定：默认只监听 `127.0.0.1`（`server.address` 可覆盖）。配置 `assay.server.auth-tokens`（列表）后，除 `GET /api/ping`、`GET /actuator/health`、`GET /actuator/info` 外的接口都要求 `X-API-Key: <token>` 或 `Authorization: Bearer <token>`，token 使用常量时间比较。未授权请求返回 401 ProblemDetail。默认情况下（`assay.server.fail-on-insecure-binding=true`），绑定非 loopback 地址且 token 为空会直接拒绝启动；确有此需要时显式设为 `false` 可降级为启动警告。
 - `resume` 要求显式 `run_id`（否则 400），并沿用原 run 的身份与配置。
 
 ## 接入 AgentScope 事件（M3）

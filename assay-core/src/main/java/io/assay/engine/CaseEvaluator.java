@@ -14,6 +14,7 @@ import io.assay.model.TraceRedactor;
 import io.assay.model.Values;
 import io.assay.rules.Rules;
 import io.assay.runner.RetryPolicy;
+import io.assay.support.Errors;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -250,7 +251,7 @@ final class CaseEvaluator {
             EvalCase storedCase = redactedCase(evalCase);
             List<CheckResult> checks = evaluateRules(runId, evalCase, traces, trace);
             MetricEvaluator.Outcome metricOutcome = evaluateMetrics(runId, evalCase, traces, trace);
-            chargeMetricUsage(ledger, metricOutcome.results());
+            ledger.chargeMetrics(metricOutcome.results());
             if (!metricOutcome.isEmpty()) {
                 checks.addAll(metricOutcome.checks());
             }
@@ -318,8 +319,14 @@ final class CaseEvaluator {
         } catch (BudgetExhaustedException exhausted) {
             notifier.caseSkipped(runId, evalCase, exhausted.getMessage());
             return null;
+        } catch (CircuitOpenException open) {
+            // An open breaker is an infrastructure condition, not a quality verdict; report the
+            // case as skipped so it stays out of the pass-rate denominator, and let the run
+            // continue while the breaker waits for its half-open window.
+            notifier.caseSkipped(runId, evalCase, open.getMessage());
+            throw open;
         } catch (RuntimeException error) {
-            String message = TraceRedactor.maskText(messageOf(error));
+            String message = TraceRedactor.maskText(Errors.messageOf(error));
             CaseResult failed = new CaseResult(
                     runId,
                     evalCase.suite(),
@@ -341,10 +348,7 @@ final class CaseEvaluator {
         }
     }
 
-    /** A failure is recorded by its message; the exception class adds nothing a case report can use. */
-    private static String messageOf(RuntimeException error) {
-        return error.getMessage() == null ? "" : error.getMessage();
-    }
+    /** A failure is recorded by its message; exceptions without one keep at least the class name. */
 
     private static Map<String, Object> fewShotCandidate(
             EvalCase evalCase, NormalizedTrace trace, Map<String, Object> llmReview) {
@@ -422,20 +426,5 @@ final class CaseEvaluator {
                     check.suspectedModules()));
         }
         return redacted;
-    }
-
-    private static void chargeMetricUsage(BudgetLedger ledger, List<MetricResult> results) {
-        if (!ledger.enabled()) {
-            return;
-        }
-        for (MetricResult result : results) {
-            if (result.cached() || (result.inputTokens() == 0 && result.outputTokens() == 0)) {
-                continue;
-            }
-            ledger.chargeMetrics(
-                    result.inputTokens(),
-                    result.outputTokens(),
-                    result.costUsd() == null ? null : result.costUsd().doubleValue());
-        }
     }
 }

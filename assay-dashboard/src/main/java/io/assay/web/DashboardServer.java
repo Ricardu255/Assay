@@ -121,11 +121,11 @@ public final class DashboardServer implements AutoCloseable {
                     sendJson(exchange, 200, catalog.list());
                 } else if ("/api/rule-history".equals(path)) {
                     Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
-                    int limit = query.containsKey("limit") ? Integer.parseInt(query.get("limit")) : 20;
+                    int limit = limitParameter(query);
                     sendJson(exchange, 200, catalog.ruleHistory(query.get("rule"), query.get("suite"), limit));
                 } else if ("/api/metric-history".equals(path)) {
                     Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
-                    int limit = query.containsKey("limit") ? Integer.parseInt(query.get("limit")) : 20;
+                    int limit = limitParameter(query);
                     sendJson(exchange, 200, catalog.metricHistory(query.get("metric"), query.get("suite"), limit));
                 } else if (path.startsWith("/api/artifacts/")) {
                     sendJson(exchange, 200, catalog.read(path.substring("/api/artifacts/".length())));
@@ -207,8 +207,8 @@ public final class DashboardServer implements AutoCloseable {
             sendJson(exchange, 400, Map.of(
                     "error", error.getMessage() == null ? "invalid request" : error.getMessage()));
         } catch (IOException | RuntimeException error) {
-            sendJson(exchange, 500, Map.of(
-                    "error", "could not update job queue: " + String.valueOf(error.getMessage())));
+            // A fixed message: the underlying error can carry local filesystem paths.
+            sendJson(exchange, 500, Map.of("error", "could not update job queue"));
         }
     }
 
@@ -328,12 +328,24 @@ public final class DashboardServer implements AutoCloseable {
 
     private Map<String, Object> jobList(String rawQuery) {
         Map<String, String> query = query(rawQuery);
-        int limit = query.containsKey("limit") ? Integer.parseInt(query.get("limit")) : 20;
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (Job job : jobs.list(limit)) {
+        for (Job job : jobs.list(limitParameter(query))) {
             rows.add(jobView(job));
         }
         return Map.of("jobs", rows);
+    }
+
+    /** Reads {@code ?limit}; malformed input is a client error, not a server fault. */
+    private static int limitParameter(Map<String, String> query) {
+        String raw = query.get("limit");
+        if (raw == null || raw.isBlank()) {
+            return 20;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("limit must be an integer");
+        }
     }
 
     private static Map<String, Object> jobView(Job job) {

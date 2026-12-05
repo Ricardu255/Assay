@@ -1,6 +1,7 @@
 package io.assay.diff;
 
 import io.assay.model.TestImpactAssessment;
+import io.assay.support.TextLines;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -130,7 +131,7 @@ public final class DiffAnalysis {
         List<String> files = new ArrayList<>();
         int additions = 0;
         int deletions = 0;
-        for (String line : splitlines(numstat)) {
+        for (String line : TextLines.split(numstat)) {
             String[] parts = line.split("\t", 3);
             if (parts.length < 3) {
                 throw new IllegalArgumentException("unexpected numstat line");
@@ -149,7 +150,7 @@ public final class DiffAnalysis {
             Path path = resolved.resolve(relative);
             String content = readUtf8Universal(path);
             if (!content.isEmpty() && utf8Length(content) <= 256_000) {
-                List<String> lines = splitlines(content);
+                List<String> lines = TextLines.split(content);
                 additions += lines.size();
                 StringBuilder builder = new StringBuilder();
                 builder.append("diff --git a/").append(relative).append(" b/").append(relative)
@@ -265,7 +266,7 @@ public final class DiffAnalysis {
 
     private static List<String> nonEmptyLines(String text) {
         List<String> lines = new ArrayList<>();
-        for (String line : splitlines(text)) {
+        for (String line : TextLines.split(text)) {
             if (!line.isEmpty()) {
                 lines.add(line);
             }
@@ -340,47 +341,4 @@ public final class DiffAnalysis {
         return text.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    /** Splits on every line boundary the Unicode standard defines, not just LF and CRLF. */
-    private static List<String> splitlines(String text) {
-        List<String> lines = new ArrayList<>();
-        int length = text.length();
-        int start = 0;
-        int index = 0;
-        while (index < length) {
-            int boundary = boundaryLength(text, index);
-            if (boundary > 0) {
-                lines.add(text.substring(start, index));
-                index += boundary;
-                start = index;
-            } else {
-                index++;
-            }
-        }
-        if (start < length) {
-            lines.add(text.substring(start, length));
-        }
-        return lines;
-    }
-
-    private static int boundaryLength(String text, int index) {
-        char character = text.charAt(index);
-        switch (character) {
-            case '\n':
-            case '\r':
-            case '\u000b':
-            case '\u000c':
-            case '\u001c':
-            case '\u001d':
-            case '\u001e':
-            case '\u0085':
-            case '\u2028':
-            case '\u2029':
-                if (character == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n') {
-                    return 2;
-                }
-                return 1;
-            default:
-                return 0;
-        }
-    }
 }

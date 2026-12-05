@@ -4,6 +4,7 @@ import io.assay.json.Json;
 import io.assay.metrics.LlmJudge;
 import io.assay.synth.SourceDocument;
 import io.assay.synth.SourceLoader;
+import io.assay.synth.SynthesisAbortedException;
 import io.assay.synth.SynthesisReport;
 import io.assay.synth.SynthesisSettings;
 import io.assay.synth.Synthesizer;
@@ -21,7 +22,7 @@ final class SynthCommand {
     static int run(CommandLine.Namespace args) {
         LlmJudge judge = JudgeOptions.resolve(args);
         if (judge == null) {
-            throw new CommandLine.UsageException("synth requires ASSAY_MODEL", 1, false);
+            throw new CommandLine.UsageException("synth requires ASSAY_MODEL", 2, false);
         }
         SynthesisSettings settings;
         List<SourceDocument> documents;
@@ -31,14 +32,23 @@ final class SynthCommand {
         } catch (IllegalArgumentException error) {
             throw new CommandLine.UsageException(error.getMessage(), 2, false);
         }
-        SynthesisReport report = new Synthesizer(judge, settings).synthesize(documents);
+        SynthesisReport report;
+        boolean aborted = false;
+        try {
+            report = new Synthesizer(judge, settings).synthesize(documents);
+        } catch (SynthesisAbortedException failure) {
+            // A persistent LLM failure still pays out everything generated before the abort.
+            report = failure.partial();
+            aborted = true;
+            System.err.println("synthesis aborted: " + failure.getMessage());
+        }
         Path out = args.path("out");
         int written = report.write(out);
         Map<String, Object> summary = new LinkedHashMap<>(report.toJson());
         summary.put("out", out.toString());
         summary.put("written", written);
         System.out.println(Json.write(summary));
-        return written == 0 ? 1 : 0;
+        return aborted || written == 0 ? 1 : 0;
     }
 
     private static SynthesisSettings settings(CommandLine.Namespace args) {

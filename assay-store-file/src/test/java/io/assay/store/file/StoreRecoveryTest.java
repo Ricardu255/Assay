@@ -100,4 +100,25 @@ class StoreRecoveryTest {
             assertFalse(store.hasCase("run", "A"));
         }
     }
+
+    @Test
+    void oneCorruptRunRecordDoesNotTakeDownListingsOrPruning(@TempDir Path root) throws Exception {
+        try (ResultStore store = new ResultStore(root); ResultStore.Handle lock = store.lockRun("good")) {
+            store.startRun("good", "adapter", "smoke", "online", Map.of());
+        }
+        Files.createDirectories(root.resolve("runs/broken"));
+        Files.writeString(
+                root.resolve("runs/broken/run.json"), "{not json", StandardCharsets.UTF_8);
+
+        try (ResultStore store = new ResultStore(root)) {
+            List<Map<String, Object>> runs = store.listRuns();
+            assertEquals(1, runs.size(), runs.toString());
+            assertEquals("good", runs.get(0).get("run_id"));
+
+            // Pruning tolerates the broken record too; the directory name carries the id.
+            assertEquals(
+                    List.of("broken"),
+                    store.pruneRuns(java.time.Instant.now().plusSeconds(60), 0, true));
+        }
+    }
 }
