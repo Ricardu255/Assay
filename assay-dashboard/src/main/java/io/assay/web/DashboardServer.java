@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.assay.json.Json;
 import io.assay.runner.Job;
 import io.assay.runner.JobStore;
+import io.assay.support.Ids;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -20,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -285,9 +285,9 @@ public final class DashboardServer implements AutoCloseable {
                 throw new IllegalArgumentException("unknown job field: " + key);
             }
         }
-        String adapter = required(request, "adapter");
-        String suite = required(request, "suite");
-        String cases = required(request, "cases");
+        String adapter = requiredValue(request, "adapter");
+        String suite = requiredValue(request, "suite");
+        String cases = requiredValue(request, "cases");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("adapter", adapter);
         if (request.get("adapter_class") != null) {
@@ -307,7 +307,7 @@ public final class DashboardServer implements AutoCloseable {
             payload.put("run_identity", request.get("run_identity"));
         }
         String runId = request.get("run_id") == null ? "" : String.valueOf(request.get("run_id")).trim();
-        String generated = "queued-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String generated = "queued-" + Ids.shortId();
         payload.put("run_id", runId.isEmpty() ? generated : runId);
         return payload;
     }
@@ -316,14 +316,6 @@ public final class DashboardServer implements AutoCloseable {
         Object value = request.get("max_attempts");
         int attempts = value instanceof Number number ? number.intValue() : 3;
         return Math.max(1, Math.min(10, attempts));
-    }
-
-    private static String required(Map<String, Object> request, String key) {
-        Object value = request.get(key);
-        if (value == null || String.valueOf(value).isBlank()) {
-            throw new IllegalArgumentException(key + " is required");
-        }
-        return String.valueOf(value).trim();
     }
 
     private Map<String, Object> jobList(String rawQuery) {

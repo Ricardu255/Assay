@@ -5,6 +5,7 @@ import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
 import io.assay.runner.RetryPolicy;
+import io.assay.support.Ids;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -22,7 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.UUID;
 import javax.sql.DataSource;
 
 /** JDBC-backed durable job queue with leases, cancellation, and bounded retries. */
@@ -162,7 +162,7 @@ public final class JdbcJobStore implements JobStore {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be positive");
         }
-        String key = idempotencyKey == null || idempotencyKey.isBlank() ? null : idempotencyKey.trim();
+        String key = JobStore.optionalKey(idempotencyKey);
         if (key != null) {
             Optional<Job> existing = findByIdempotencyKey(key);
             if (existing.isPresent()) {
@@ -170,7 +170,7 @@ public final class JdbcJobStore implements JobStore {
                 return existing.get();
             }
         }
-        String id = "job-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String id = "job-" + Ids.shortId();
         Instant now = Instant.now();
         Object runId = payload.get("run_id");
         try (Connection connection = connections.open();

@@ -1,8 +1,8 @@
 package io.assay.web;
 
+import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
 import io.assay.model.SafePath;
-import io.assay.model.Values;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -251,9 +251,6 @@ public final class ArtifactCatalog {
         return name == null || String.valueOf(name).isBlank() ? fallback : String.valueOf(name);
     }
 
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
     /** Never-null file-name view: Path.getFileName() returns null for root and empty paths. */
     private static String fileName(Path path) {
         Path name = path.getFileName();

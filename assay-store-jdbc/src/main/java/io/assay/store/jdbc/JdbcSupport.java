@@ -5,7 +5,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Map;
 
 /** Small JDBC helpers shared by the repository classes behind {@link JdbcResultStore}. */
 final class JdbcSupport {
@@ -43,7 +42,4 @@ final class JdbcSupport {
         return value == null ? null : value.toInstant();
     }
 
-    static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

@@ -1,7 +1,6 @@
 package io.assay.examples;
 
-import io.assay.model.Values;
-import java.util.Map;
+import static io.assay.model.Values.asMap;
 
 /** Shared coercions for the reference adapters. */
 final class Shared {
@@ -19,7 +18,4 @@ final class Shared {
         return value == null ? "" : String.valueOf(value);
     }
 
-    static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

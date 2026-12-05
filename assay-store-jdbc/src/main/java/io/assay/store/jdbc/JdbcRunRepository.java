@@ -1,6 +1,7 @@
 package io.assay.store.jdbc;
 
 import io.assay.json.Json;
+import io.assay.model.Values;
 import io.assay.store.Results;
 import io.assay.support.Names;
 import java.sql.Connection;
@@ -50,7 +51,7 @@ final class JdbcRunRepository {
                             || !Objects.equals(existing.get("suite"), suite)
                             || !Objects.equals(existing.get("source"), source)
                             || !Json.normalize(Results.metadataWithoutDerivedFields(
-                                            JdbcSupport.asMap(existing.get("metadata_json"))))
+                                            Values.asMap(existing.get("metadata_json"))))
                                     .equals(Json.normalize(Results.metadataWithoutDerivedFields(metadata)))) {
                         throw new IllegalArgumentException("resume run identity or execution configuration changed");
                     }

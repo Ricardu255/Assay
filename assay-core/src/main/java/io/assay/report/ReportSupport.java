@@ -1,7 +1,8 @@
 package io.assay.report;
 
+import static io.assay.model.Values.asMap;
+import static io.assay.model.Values.text;
 import io.assay.model.Values;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -15,10 +16,6 @@ final class ReportSupport {
 
     static String cell(Object value) {
         return text(value).replace("|", "\\|").replace("\n", " ");
-    }
-
-    static String text(Object value) {
-        return value == null ? "" : String.valueOf(value);
     }
 
     static String render(Object value) {
@@ -81,11 +78,4 @@ final class ReportSupport {
         return Values.numberAsInt(value);
     }
 
-    static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
-
-    static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

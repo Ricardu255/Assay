@@ -6,6 +6,7 @@ import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
 import io.assay.runner.RetryPolicy;
 import io.assay.support.AtomicFiles;
+import io.assay.support.Ids;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -25,7 +26,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
@@ -59,7 +59,7 @@ public final class FileJobStore implements JobStore {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be positive");
         }
-        String key = idempotencyKey == null || idempotencyKey.isBlank() ? null : idempotencyKey.trim();
+        String key = JobStore.optionalKey(idempotencyKey);
         Instant now = Instant.now();
         return locked(() -> {
             if (key != null) {
@@ -72,7 +72,7 @@ public final class FileJobStore implements JobStore {
                 }
             }
             Job job = new Job(
-                    "job-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    "job-" + Ids.shortId(),
                     JobStatus.QUEUED, payload, 0, maxAttempts, null, null, false, now, null, null, null,
                     key, 0, null);
             write(job);

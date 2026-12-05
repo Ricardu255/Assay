@@ -9,6 +9,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Values;
 import io.assay.runner.RetryPolicy;
 import io.assay.store.Results;
+import io.assay.support.Ids;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -87,7 +88,7 @@ final class RunOrchestrator {
         if (resume && runIdentity == null) {
             throw new IllegalArgumentException("resume requires a stable run_identity for the adapter and target");
         }
-        String effectiveRunId = runId != null ? runId : suite + "-" + RunIdentity.shortId();
+        String effectiveRunId = runId != null ? runId : suite + "-" + Ids.shortId();
         RunState state = new RunState();
         try (Results.RunLock ignored = store.lockRun(effectiveRunId)) {
             return runSuiteLocked(cases, suite, source, effectiveRunId, resume, caseManifest, state);
@@ -359,7 +360,7 @@ final class RunOrchestrator {
     /** A failing stage stops the release; later stages would only add noise. */
     Map<String, Object> runRelease(
             List<EvaluationEngine.SuiteCases> suites, String source, String releaseId) {
-        String effectiveReleaseId = releaseId != null ? releaseId : "release-" + RunIdentity.shortId();
+        String effectiveReleaseId = releaseId != null ? releaseId : "release-" + Ids.shortId();
         List<Map<String, Object>> stages = new ArrayList<>();
         boolean failed = false;
         boolean budgetExhausted = false;

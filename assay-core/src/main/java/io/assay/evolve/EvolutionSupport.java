@@ -38,15 +38,4 @@ final class EvolutionSupport {
                 || intValue(summary.get("skipped_case_count")) > 0;
     }
 
-    static String shortId() {
-        return io.assay.support.Ids.shortId();
-    }
-
-    static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
-
-    static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

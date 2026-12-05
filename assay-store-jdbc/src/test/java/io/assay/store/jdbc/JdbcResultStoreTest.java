@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import io.assay.model.CaseResult;
 import io.assay.model.CheckResult;
 import io.assay.model.EvalCase;
@@ -142,7 +141,7 @@ class JdbcResultStoreTest {
             assertEquals("already running: evaluation run run-3", busy.getMessage());
         }
         try (Results.RunLock ignored = store.lockRun("run-3")) {
-            assertTrue(true);
+            assertNotNull(ignored);
         }
     }
 

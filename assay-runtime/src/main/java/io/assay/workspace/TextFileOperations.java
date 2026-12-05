@@ -30,7 +30,7 @@ public final class TextFileOperations {
     public record Validated(TextFileOperation operation, String relativePath, String destination) {
     }
 
-    public static String safeRelativeFile(String value) {
+    private static String safeRelativeFile(String value) {
         if (value == null) {
             throw new IllegalArgumentException("candidate file must be a safe relative path");
         }

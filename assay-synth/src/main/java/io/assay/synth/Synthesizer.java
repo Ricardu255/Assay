@@ -1,5 +1,6 @@
 package io.assay.synth;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.metrics.LlmJudge;
 import io.assay.model.Values;
 import io.assay.support.Errors;
@@ -118,8 +119,8 @@ public final class Synthesizer {
         List<Generated> generated = new ArrayList<>();
         for (Object row : Values.asList(raw)) {
             Map<String, Object> item = Values.asMap(row);
-            String input = text(item.get("input"));
-            String expected = text(item.containsKey("expected_output")
+            String input = trimmedText(item.get("input"));
+            String expected = trimmedText(item.containsKey("expected_output")
                     ? item.get("expected_output")
                     : item.get("expected"));
             if (!input.isEmpty() && !expected.isEmpty() && generated.size() < wanted) {
@@ -159,7 +160,7 @@ public final class Synthesizer {
             return new Quality(-1, "");
         }
         Double score = score(result.get("score"));
-        return new Quality(score == null ? -1 : score, text(result.get("feedback")));
+        return new Quality(score == null ? -1 : score, trimmedText(result.get("feedback")));
     }
 
     private String rewrite(ContextChunk chunk, Generated generated, String feedback) {
@@ -170,7 +171,7 @@ public final class Synthesizer {
                 + "Keep the question answerable from the context and keep the same intent. "
                 + "Return JSON only: {\"input\": \"...\"}";
         Map<String, Object> result = call(prompt);
-        return result == null ? null : text(result.get("input"));
+        return result == null ? null : trimmedText(result.get("input"));
     }
 
     private Evolved evolve(ContextChunk chunk, Generated generated) {
@@ -186,7 +187,7 @@ public final class Synthesizer {
                     + "Keep it under 40 words.\n"
                     + "Return JSON only: {\"input\": \"...\"}";
             Map<String, Object> result = call(prompt);
-            String rewritten = result == null ? "" : text(result.get("input"));
+            String rewritten = result == null ? "" : trimmedText(result.get("input"));
             if (!rewritten.isEmpty()) {
                 input = trim(rewritten, MAX_INPUT_CHARS);
                 applied.add(strategy.name().toLowerCase(Locale.ROOT));
@@ -258,11 +259,6 @@ public final class Synthesizer {
     private static String trim(String value, int max) {
         return value.length() <= max ? value : value.substring(0, max);
     }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
-    }
-
 
     private record Generated(String input, String expected) {
     }

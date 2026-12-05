@@ -54,6 +54,6 @@ public record EvolutionDiagnosis(
                 EvalStrings.list(value.get("evidence_case_ids")),
                 EvalStrings.list(value.get("suspected_modules")),
                 EvalStrings.list(value.get("constraints")),
-                EvalCase.asMap(value.get("metadata")));
+                Values.asMap(value.get("metadata")));
     }
 }

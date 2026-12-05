@@ -68,6 +68,16 @@ public final class Values {
         return value instanceof List<?> ? (List<Object>) value : new ArrayList<>();
     }
 
+    /** Renders a value as text, or an empty string when it is null. */
+    public static String text(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    /** Renders a value as trimmed text, or an empty string when it is null. */
+    public static String trimmedText(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
     /** Reads a non-empty string field, rejecting wrong types and blank values. */
     public static String string(Map<String, Object> values, String key, String fallback) {
         Object value = values.getOrDefault(key, fallback);

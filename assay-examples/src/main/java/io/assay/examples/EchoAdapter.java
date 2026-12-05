@@ -7,6 +7,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Rule;
 import io.assay.model.RunContext;
 import io.assay.model.TraceEvent;
+import io.assay.model.Values;
 import io.assay.rules.ValueOps;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +44,7 @@ public final class EchoAdapter implements ProjectAdapterFactory {
     }
 
     private static NormalizedTrace readTrace(Object handle, EvalCase evalCase) {
-        Map<String, Object> values = Shared.asMap(handle);
+        Map<String, Object> values = Values.asMap(handle);
         return new NormalizedTrace(
                 String.valueOf(values.get("trace_id")),
                 values.get("output"),

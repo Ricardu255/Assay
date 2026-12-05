@@ -60,7 +60,7 @@ public record EvolutionCandidate(
                 String.valueOf(value.get("change_type")),
                 String.valueOf(value.getOrDefault("artifact_ref", "")),
                 String.valueOf(value.getOrDefault("summary", "")),
-                EvalCase.asMap(value.get("metadata")));
+                Values.asMap(value.get("metadata")));
     }
 
     @Override

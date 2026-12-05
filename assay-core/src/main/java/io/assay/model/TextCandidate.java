@@ -51,7 +51,7 @@ public record TextCandidate(
 
     public static TextCandidate fromJson(Map<String, Object> value) {
         Map<String, String> files = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : EvalCase.asMap(value.get("files")).entrySet()) {
+        for (Map.Entry<String, Object> entry : Values.asMap(value.get("files")).entrySet()) {
             files.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
         return new TextCandidate(
@@ -60,7 +60,7 @@ public record TextCandidate(
                 String.valueOf(value.getOrDefault("content", "")),
                 String.valueOf(value.getOrDefault("summary", "")),
                 String.valueOf(value.getOrDefault("change_type", "skill")),
-                EvalCase.asMap(value.get("metadata")),
+                Values.asMap(value.get("metadata")),
                 files,
                 TextFileOperation.listFromJson(value.get("operations")));
     }

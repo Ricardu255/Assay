@@ -5,15 +5,14 @@ import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
 import io.assay.store.Results;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
+import io.assay.support.AtomicFiles;
+import io.assay.support.Errors;
+import io.assay.support.Ids;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -80,7 +79,7 @@ public final class JobRunQueue implements AutoCloseable {
         this.maxAttempts = maxAttempts;
         this.lease = lease;
         this.pollMillis = pollMillis;
-        this.workerId = "assay-server-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        this.workerId = "assay-server-" + Ids.shortId();
         this.workers = Executors.newFixedThreadPool(Math.max(1, workerThreads), threadFactory("assay-job-worker"));
     }
 
@@ -112,16 +111,6 @@ public final class JobRunQueue implements AutoCloseable {
             throw new IllegalArgumentException("limit must be positive");
         }
         return jobs.list(limit);
-    }
-
-    /** Looks up one job by id. */
-    public Optional<Job> job(String jobId) {
-        return jobs.find(jobId);
-    }
-
-    /** The stable identity of this instance in the shared queue. */
-    public String workerId() {
-        return workerId;
     }
 
     /** Claims and executes at most one job; used by tests and by the polling workers. */
@@ -210,8 +199,8 @@ public final class JobRunQueue implements AutoCloseable {
                         System.Logger.Level.WARNING,
                         "job {0} failed: {1}",
                         jobId,
-                        describe(failure));
-                jobs.fail(jobId, workerId, describe(failure));
+                        Errors.messageOf(failure));
+                jobs.fail(jobId, workerId, Errors.messageOf(failure));
             }
         } finally {
             beat.cancel(false);
@@ -221,23 +210,13 @@ public final class JobRunQueue implements AutoCloseable {
     }
 
     private void writeSummary(RunExecution execution) {
-        try {
-            Path dir = execution.reportDir();
-            Files.createDirectories(dir);
-            Files.writeString(dir.resolve("run-summary.json"), Json.write(execution.summary()));
-        } catch (IOException error) {
-            throw new UncheckedIOException(error);
-        }
+        Path dir = execution.reportDir();
+        AtomicFiles.writeText(dir.resolve("run-summary.json"), Json.write(execution.summary()));
     }
 
     private static void stopWorker(Thread worker, AtomicBoolean cancelled) {
         cancelled.set(true);
         worker.interrupt();
-    }
-
-    private static String describe(RuntimeException failure) {
-        String message = failure.getMessage();
-        return message == null || message.isBlank() ? failure.getClass().getSimpleName() : message;
     }
 
     private static ThreadFactory threadFactory(String prefix) {

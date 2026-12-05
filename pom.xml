@@ -112,11 +112,6 @@
         <version>${agentscope.version}</version>
       </dependency>
       <dependency>
-        <groupId>io.agentscope</groupId>
-        <artifactId>agentscope-harness</artifactId>
-        <version>${agentscope.version}</version>
-      </dependency>
-      <dependency>
         <groupId>io.assay</groupId>
         <artifactId>assay-examples</artifactId>
         <version>${project.version}</version>

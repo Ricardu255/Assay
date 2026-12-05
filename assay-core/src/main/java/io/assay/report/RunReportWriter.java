@@ -1,8 +1,8 @@
 package io.assay.report;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
 import static io.assay.report.ReportSupport.DASH;
-import static io.assay.report.ReportSupport.asList;
-import static io.assay.report.ReportSupport.asMap;
 import static io.assay.report.ReportSupport.intValue;
 import io.assay.json.Json;
 import io.assay.support.AtomicFiles;

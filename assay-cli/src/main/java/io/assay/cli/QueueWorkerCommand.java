@@ -5,6 +5,7 @@ import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
 import io.assay.support.AtomicFiles;
+import io.assay.support.Ids;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -30,7 +31,7 @@ final class QueueWorkerCommand {
         long pollMillis = Math.max(250, Math.round(Math.max(0.25, args.decimal("poll")) * 1000));
         String workerId = args.string("worker-id");
         if (workerId == null || workerId.isBlank()) {
-            workerId = "worker-" + CliIds.shortId();
+            workerId = "worker-" + Ids.shortId();
         }
         try (JobStore store = QueueSupport.jobStore(args)) {
             return runWorker(store, workerId, leaseSeconds, pollMillis, args.flag("once"));

@@ -116,23 +116,6 @@ public final class EvaluationEngine {
         return store;
     }
 
-    /** The configured run budget; a disabled budget is a no-op. */
-    public EvaluationBudget budget() {
-        return budget;
-    }
-
-    public RetryPolicy retryPolicy() {
-        return retryPolicy;
-    }
-
-    public CircuitBreaker adapterBreaker() {
-        return adapterBreaker;
-    }
-
-    public CircuitBreaker reviewerBreaker() {
-        return reviewerBreaker;
-    }
-
     CaseResult evaluateCase(EvalCase evalCase, String runId, String source) {
         return caseEvaluator.evaluateCase(evalCase, runId, source);
     }

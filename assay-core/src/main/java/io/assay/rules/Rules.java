@@ -1,11 +1,11 @@
 package io.assay.rules;
 
+import static io.assay.model.Values.asMap;
 import io.assay.model.CheckResult;
 import io.assay.model.EvalCase;
 import io.assay.model.NormalizedTrace;
 import io.assay.model.Rule;
 import io.assay.model.TraceEvent;
-import io.assay.model.Values;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -552,7 +552,4 @@ public final class Rules {
         return fallback;
     }
 
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

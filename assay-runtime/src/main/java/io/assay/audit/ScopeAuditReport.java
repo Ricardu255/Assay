@@ -1,7 +1,8 @@
 package io.assay.audit;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
-import io.assay.model.Values;
 import io.assay.support.AtomicFiles;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -135,11 +136,4 @@ public final class ScopeAuditReport {
         return String.join(", ", items);
     }
 
-    private static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

@@ -1,6 +1,7 @@
 package io.assay.cli;
 
 import io.assay.support.AtomicFiles;
+import io.assay.support.Ids;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -18,7 +19,7 @@ final class DemoCommand {
         Path output = args.path("output");
         Path store = args.path("store");
         Path cases = demoCases();
-        String runId = "demo-" + CliIds.shortId();
+        String runId = "demo-" + Ids.shortId();
         System.out.println("Assay demo: running the bundled EchoAdapter example...");
         int code = AssayCli.run(new String[] {
             "run",

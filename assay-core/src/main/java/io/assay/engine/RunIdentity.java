@@ -66,7 +66,4 @@ final class RunIdentity {
         }
     }
 
-    static String shortId() {
-        return io.assay.support.Ids.shortId();
-    }
 }

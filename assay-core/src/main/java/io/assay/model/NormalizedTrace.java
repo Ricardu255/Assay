@@ -1,5 +1,6 @@
 package io.assay.model;
 
+import static io.assay.model.Values.text;
 import io.assay.json.Jsonable;
 import io.assay.support.Immutable;
 import java.util.ArrayList;
@@ -46,23 +47,19 @@ public record NormalizedTrace(
         Object rawEvents = value.get("events");
         if (rawEvents instanceof List<?> rows) {
             for (Object row : rows) {
-                events.add(TraceEvent.fromDict(EvalCase.asMap(row)));
+                events.add(TraceEvent.fromDict(Values.asMap(row)));
             }
         }
         return new NormalizedTrace(
                 text(value.get("trace_id")),
                 value.get("final_output"),
                 events,
-                EvalCase.asMap(value.get("fields")),
-                EvalCase.asMap(value.get("feedback")),
+                Values.asMap(value.get("fields")),
+                Values.asMap(value.get("feedback")),
                 textOrNull(value.get("target_type")),
                 textOrNull(value.get("target_id")),
                 textOrNull(value.get("target_version")),
-                EvalCase.asMap(value.get("raw")));
-    }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value);
+                Values.asMap(value.get("raw")));
     }
 
     private static String textOrNull(Object value) {

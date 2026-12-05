@@ -1,5 +1,6 @@
 package io.assay.metrics;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.json.Json;
 import io.assay.model.MetricResult;
 import io.assay.support.AtomicFiles;
@@ -79,7 +80,7 @@ public final class MetricConfig {
         if (!(raw instanceof Map<?, ?> map)) {
             throw new IllegalArgumentException("each metric must be an object");
         }
-        String type = text(map.get("type"));
+        String type = trimmedText(map.get("type"));
         if (type.isEmpty()) {
             throw new IllegalArgumentException("metric requires a type");
         }
@@ -94,7 +95,7 @@ public final class MetricConfig {
                 throw new IllegalArgumentException("unknown metric option: " + key);
             }
         }
-        String name = text(map.get("name"));
+        String name = trimmedText(map.get("name"));
         Metric metric = switch (type) {
             case ToolPermissionMetric.NAME -> new ToolPermissionMetric(
                     strings(map.get("allowed_tools"), "allowed_tools"),
@@ -116,7 +117,7 @@ public final class MetricConfig {
             }
             default -> throw new IllegalArgumentException("unsupported metric type: " + type);
         };
-        String level = text(map.get("level"));
+        String level = trimmedText(map.get("level"));
         if (level.isEmpty()) {
             return metric;
         }
@@ -127,7 +128,7 @@ public final class MetricConfig {
     }
 
     private static String criteria(Object raw) {
-        String criteria = text(raw);
+        String criteria = trimmedText(raw);
         if (criteria.isEmpty()) {
             throw new IllegalArgumentException("geval requires a non-empty criteria");
         }
@@ -173,17 +174,13 @@ public final class MetricConfig {
         }
         Set<String> values = new LinkedHashSet<>();
         for (Object row : rows) {
-            String value = text(row);
+            String value = trimmedText(row);
             if (value.isEmpty()) {
                 throw new IllegalArgumentException(field + " must not contain blank values");
             }
             values.add(value);
         }
         return List.copyOf(values);
-    }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
     }
 
     /** Applies a configured gate level without changing the delegate's measurement. */

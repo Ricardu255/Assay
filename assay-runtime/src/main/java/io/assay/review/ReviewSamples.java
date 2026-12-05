@@ -1,5 +1,8 @@
 package io.assay.review;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
+import static io.assay.model.Values.text;
 import io.assay.json.Json;
 import io.assay.model.Values;
 import io.assay.support.AtomicFiles;
@@ -144,15 +147,4 @@ public final class ReviewSamples {
         AtomicFiles.writeText(path, content.toString());
     }
 
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value);
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
-
-    private static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
 }

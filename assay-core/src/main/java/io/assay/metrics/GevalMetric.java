@@ -1,5 +1,6 @@
 package io.assay.metrics;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.model.MetricResult;
 import io.assay.support.Errors;
 import io.assay.support.Immutable;
@@ -125,7 +126,7 @@ public final class GevalMetric implements Metric {
             return MetricResult.error(name, "strict judge returned " + raw + "; expected 0 or 1");
         }
         double score = strict ? raw : raw / 10.0;
-        String reason = text(response.result().get("reason"));
+        String reason = trimmedText(response.result().get("reason"));
         if (reason.isEmpty()) {
             reason = strict ? "judge answered " + raw.intValue() : "judge scored " + raw + "/10";
         }
@@ -209,7 +210,7 @@ public final class GevalMetric implements Metric {
         }
         List<String> steps = new ArrayList<>();
         for (Object row : rows) {
-            String step = text(row);
+            String step = trimmedText(row);
             if (!step.isEmpty()) {
                 steps.add(step);
             }
@@ -249,11 +250,6 @@ public final class GevalMetric implements Metric {
         }
         return left.add(right);
     }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
-    }
-
 
     private record Steps(List<String> values, long inputTokens, long outputTokens, BigDecimal costUsd) {
     }

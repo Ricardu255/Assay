@@ -6,7 +6,9 @@ import io.assay.model.EvalCase;
 import io.assay.model.EvolutionCandidate;
 import io.assay.model.EvolutionPolicy;
 import io.assay.model.MetricObjective;
+import io.assay.model.Values;
 import io.assay.support.AtomicFiles;
+import io.assay.support.Ids;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,7 +78,7 @@ public final class EvolutionEngine {
             }
         }
 
-        String effectiveId = experimentId != null ? experimentId : "evolution-" + EvolutionSupport.shortId();
+        String effectiveId = experimentId != null ? experimentId : "evolution-" + Ids.shortId();
         List<String> policyProblems = SyntheticPolicy.validate(datasets, policy);
         if (!policyProblems.isEmpty()) {
             return policyRollback(effectiveId, change, policyProblems);
@@ -136,13 +138,13 @@ public final class EvolutionEngine {
             comparison.put(
                     "rule_deltas",
                     MetricStats.compareRuleStats(
-                            EvolutionSupport.asMap(baselineMetrics.get("rule_stats")),
-                            EvolutionSupport.asMap(candidateMetrics.get("rule_stats"))));
+                            Values.asMap(baselineMetrics.get("rule_stats")),
+                            Values.asMap(candidateMetrics.get("rule_stats"))));
             comparison.put(
                     "metric_deltas",
                     MetricStats.compareMetricStats(
-                            EvolutionSupport.asMap(baselineMetrics.get("metric_stats")),
-                            EvolutionSupport.asMap(candidateMetrics.get("metric_stats"))));
+                            Values.asMap(baselineMetrics.get("metric_stats")),
+                            Values.asMap(candidateMetrics.get("metric_stats"))));
             comparisons.put(role, comparison);
         }
 

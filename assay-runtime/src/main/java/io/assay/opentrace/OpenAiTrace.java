@@ -1,5 +1,6 @@
 package io.assay.opentrace;
 
+import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
 import io.assay.model.NormalizedTrace;
 import io.assay.model.TraceEvent;
@@ -485,10 +486,6 @@ public final class OpenAiTrace {
 
     private static Object getOr(Map<String, Object> map, String key, Object fallback) {
         return map.containsKey(key) ? map.get(key) : fallback;
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
     }
 
     private record Duration(double milliseconds, Double start, Double end) {

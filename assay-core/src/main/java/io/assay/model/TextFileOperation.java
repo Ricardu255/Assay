@@ -55,7 +55,7 @@ public record TextFileOperation(String operation, String path, String content, S
         List<TextFileOperation> result = new ArrayList<>();
         if (value instanceof List<?> items) {
             for (Object item : items) {
-                result.add(fromJson(EvalCase.asMap(item)));
+                result.add(fromJson(Values.asMap(item)));
             }
         }
         return result;

@@ -1,5 +1,6 @@
 package io.assay.model;
 
+import static io.assay.model.Values.asMap;
 import io.assay.json.Jsonable;
 import io.assay.support.Immutable;
 import java.util.LinkedHashMap;
@@ -70,7 +71,4 @@ public record EvalCase(
         return value == null ? "" : String.valueOf(value).trim();
     }
 
-    static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

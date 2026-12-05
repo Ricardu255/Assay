@@ -1,5 +1,7 @@
 package io.assay.compare;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
 import io.assay.json.Jsonable;
 import io.assay.model.Values;
@@ -562,11 +564,4 @@ public record CompareGate(
         return Values.numberAsInt(value);
     }
 
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
-
-    private static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
 }

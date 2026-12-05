@@ -48,6 +48,6 @@ public record TraceEvent(
                 String.valueOf(value.getOrDefault("status", "ok")),
                 Values.toDouble(value.get("duration_ms"), 0),
                 value.get("error") == null ? null : String.valueOf(value.get("error")),
-                EvalCase.asMap(value.get("fields")));
+                Values.asMap(value.get("fields")));
     }
 }

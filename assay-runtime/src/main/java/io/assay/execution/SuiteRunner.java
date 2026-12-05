@@ -17,6 +17,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.report.Reporting;
 import io.assay.runner.RetryPolicy;
 import io.assay.store.Results;
+import io.assay.support.Ids;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -55,7 +56,7 @@ public final class SuiteRunner {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(store, "store");
         Objects.requireNonNull(outputDir, "outputDir");
-        String runId = spec.runId() != null ? spec.runId() : RunIds.newRunId(spec.suite());
+        String runId = spec.runId() != null ? spec.runId() : spec.suite() + "-" + Ids.shortId();
         EvaluationSettings settings = EvaluationSettings.builder()
                 .workers(options.workers())
                 .retries(options.retries())

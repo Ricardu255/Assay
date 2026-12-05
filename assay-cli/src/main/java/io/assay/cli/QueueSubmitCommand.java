@@ -3,6 +3,7 @@ package io.assay.cli;
 import io.assay.json.Json;
 import io.assay.runner.Job;
 import io.assay.runner.JobStore;
+import io.assay.support.Ids;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -72,7 +73,7 @@ final class QueueSubmitCommand {
                 // A retried idempotent submit must produce the same payload; a random run id would
                 // make the same request look like a conflict.
                 runId = idempotencyKey == null
-                        ? "queued-" + CliIds.shortId()
+                        ? "queued-" + Ids.shortId()
                         : "queued-" + CliIds.stableId(idempotencyKey);
             }
             payload.put("run_id", runId);

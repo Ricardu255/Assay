@@ -1,5 +1,6 @@
 package io.assay.evolve;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.model.EvalCase;
 import io.assay.model.EvolutionPolicy;
 import java.util.ArrayList;
@@ -59,16 +60,13 @@ final class SyntheticPolicy {
     }
 
     private static boolean isGenerated(EvalCase evalCase) {
-        String source = text(evalCase.metadata().get("source")).toLowerCase(Locale.ROOT);
+        String source = trimmedText(evalCase.metadata().get("source")).toLowerCase(Locale.ROOT);
         return "synthetic".equals(source) || "adversarial".equals(source);
     }
 
     private static boolean hasProvenance(EvalCase evalCase) {
-        return !text(evalCase.metadata().get("source_file")).isEmpty()
-                || !text(evalCase.metadata().get("origin_case_id")).isEmpty();
+        return !trimmedText(evalCase.metadata().get("source_file")).isEmpty()
+                || !trimmedText(evalCase.metadata().get("origin_case_id")).isEmpty();
     }
 
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
-    }
 }

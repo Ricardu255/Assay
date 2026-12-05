@@ -132,6 +132,8 @@ public final class AssayCli {
                     QueueCommands::reindexJobs),
             new Command(
                     runtime(new CommandLine.Spec("run", "run one externally supplied suite"))
+                            .option("display", CommandLine.Kind.STRING, "none", "none", "failing", "passing", "all")
+                            .option("max-display-cases", CommandLine.Kind.INTEGER, "20")
                             .required("adapter", CommandLine.Kind.STRING)
                             .option("adapter-class", CommandLine.Kind.STRING, null)
                             .required("suite", CommandLine.Kind.STRING)
@@ -209,7 +211,9 @@ public final class AssayCli {
                             .option("timeout", CommandLine.Kind.DECIMAL, "30"),
                     AssayCli::auditScope),
             new Command(
-                    runtime(new CommandLine.Spec("release", "run targeted regression, smoke, then optional full"))
+                    runtime(new CommandLine.Spec(
+                                    "release",
+                                    "run targeted regression, smoke, then optional full"))
                             .required("adapter", CommandLine.Kind.STRING)
                             .option("adapter-class", CommandLine.Kind.STRING, null)
                             .required("regression", CommandLine.Kind.STRING)
@@ -243,7 +247,7 @@ public final class AssayCli {
                             .option("experiment-id", CommandLine.Kind.STRING, null),
                     EvolutionCommands::evolve),
             new Command(
-                    runtime(new CommandLine.Spec(
+                    evolutionRuntime(new CommandLine.Spec(
                                     "evolve-auto",
                                     "diagnose, generate, apply, and evaluate text candidates in a sandbox"))
                             .required("auto-adapter", CommandLine.Kind.STRING)
@@ -383,11 +387,22 @@ public final class AssayCli {
                 .option("metric-cache", CommandLine.Kind.STRING, null)
                 .option("base-url", CommandLine.Kind.STRING, null)
                 .option("model", CommandLine.Kind.STRING, null)
-                .option("display", CommandLine.Kind.STRING, "none", "none", "failing", "passing", "all")
-                .option("max-display-cases", CommandLine.Kind.INTEGER, "20")
                 .flag("use-llm")
                 .flag("collect-few-shot")
                 .option("run-identity", CommandLine.Kind.STRING, null);
+    }
+
+    /**
+     * Options shared by the evolution commands, which compare stored or generated traces and never
+     * measure metrics, spend adapter budget, or display a console report.
+     */
+    private static CommandLine.Spec evolutionRuntime(CommandLine.Spec spec) {
+        return spec.option("store", CommandLine.Kind.STRING, ".assay/store")
+                .option("output", CommandLine.Kind.STRING, ".assay/runs")
+                .option("source", CommandLine.Kind.STRING, "online", "online", "offline")
+                .option("workers", CommandLine.Kind.INTEGER, "1")
+                .option("retries", CommandLine.Kind.INTEGER, "0")
+                .option("timeout", CommandLine.Kind.DECIMAL, "30");
     }
 
     private static LlmReviewer reviewer(boolean enabled) {

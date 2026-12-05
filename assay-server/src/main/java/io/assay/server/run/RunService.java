@@ -35,7 +35,7 @@ public class RunService {
         String storePath = text(properties.getStore(), ".assay/store");
         String outputDir = text(properties.getOutput(), ".assay/runs");
         this.jobs = Stores.openJobs(storePath, RetryPolicy.defaults());
-        RunViewAssembler views = new RunViewAssembler(outputDir);
+        RunViewAssembler views = new RunViewAssembler(Path.of(outputDir));
         RunOptions options = new RunOptions(
                 properties.getWorkers(),
                 properties.getRetries(),

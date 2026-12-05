@@ -30,6 +30,11 @@ public interface JobStore extends AutoCloseable {
     int MAX_LIST_LIMIT = 500;
 
     /** Validates a required non-blank identifier or worker field, returning its trimmed value. */
+    /** Normalises an optional idempotency key; a blank key means "no key". */
+    static String optionalKey(String key) {
+        return key == null || key.isBlank() ? null : key.trim();
+    }
+
     static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " must be non-empty");

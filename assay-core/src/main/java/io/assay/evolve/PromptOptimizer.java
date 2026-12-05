@@ -1,5 +1,6 @@
 package io.assay.evolve;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.metrics.LlmJudge;
 import io.assay.model.AutoEvolutionAdapter;
 import io.assay.model.EvolutionDiagnosis;
@@ -66,7 +67,7 @@ public final class PromptOptimizer implements AutoEvolutionAdapter.CandidateGene
     @Override
     public List<TextCandidate> generate(
             EvolutionDiagnosis diagnosis, Object currentContent, int roundNumber) {
-        String current = text(currentContent);
+        String current = trimmedText(currentContent);
         if (current.isBlank()) {
             return List.of();
         }
@@ -97,14 +98,14 @@ public final class PromptOptimizer implements AutoEvolutionAdapter.CandidateGene
         List<String> acceptedContent = new ArrayList<>();
         for (Object raw : Values.asList(response.result().get("candidates"))) {
             Map<String, Object> item = Values.asMap(raw);
-            String content = text(item.get("content"));
+            String content = trimmedText(item.get("content"));
             if (content.isBlank() || content.length() > MAX_CANDIDATE_CHARS) {
                 continue;
             }
             if (tooSimilar(current, content, acceptedContent)) {
                 continue;
             }
-            String focus = text(item.get("focus"));
+            String focus = trimmedText(item.get("focus"));
             int index = accepted.size() + 1;
             Map<String, Object> metadata = new LinkedHashMap<>();
             metadata.put("optimizer", algorithm.name().toLowerCase(Locale.ROOT));
@@ -186,7 +187,4 @@ public final class PromptOptimizer implements AutoEvolutionAdapter.CandidateGene
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
-    }
 }

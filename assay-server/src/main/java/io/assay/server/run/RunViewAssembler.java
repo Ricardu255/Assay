@@ -4,7 +4,7 @@ import io.assay.execution.RunJobs;
 import io.assay.json.Json;
 import io.assay.runner.Job;
 import io.assay.runner.JobStatus;
-import java.io.IOException;
+import io.assay.support.AtomicFiles;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -32,9 +32,9 @@ final class RunViewAssembler {
             "circuit_breaker",
             "metric_stats");
 
-    private final String outputDir;
+    private final Path outputDir;
 
-    RunViewAssembler(String outputDir) {
+    RunViewAssembler(Path outputDir) {
         this.outputDir = outputDir;
     }
 
@@ -42,7 +42,7 @@ final class RunViewAssembler {
         Map<String, Object> row = new LinkedHashMap<>(run);
         Object rawRunId = run.get("run_id");
         if (rawRunId != null) {
-            Path reports = Path.of(outputDir).resolve(String.valueOf(rawRunId));
+            Path reports = outputDir.resolve(String.valueOf(rawRunId));
             Path report = reports.resolve("report.md");
             if (Files.isRegularFile(report)) {
                 row.put("report_dir", reports.toString());
@@ -90,13 +90,13 @@ final class RunViewAssembler {
             return;
         }
         try {
-            Map<String, Object> summary = Json.parseObject(Files.readString(summaryFile));
+            Map<String, Object> summary = Json.parseObject(AtomicFiles.readText(summaryFile));
             for (String key : SUMMARY_KEYS) {
                 if (summary.containsKey(key)) {
                     row.put(key, summary.get(key));
                 }
             }
-        } catch (IOException | RuntimeException failure) {
+        } catch (RuntimeException failure) {
             // The summary file is optional; the persisted run record remains authoritative.
         }
     }

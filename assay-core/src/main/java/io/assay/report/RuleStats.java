@@ -1,6 +1,6 @@
 package io.assay.report;
 
-import io.assay.model.Values;
+import static io.assay.model.Values.asMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,10 +49,6 @@ public final class RuleStats {
             rows.put(entry.getKey(), row);
         }
         return rows;
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
     }
 
     private static final class Stat {

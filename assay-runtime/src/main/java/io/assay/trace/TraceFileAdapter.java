@@ -1,5 +1,8 @@
 package io.assay.trace;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
+import static io.assay.model.Values.text;
 import io.assay.json.Json;
 import io.assay.json.JsonException;
 import io.assay.model.EvalCase;
@@ -649,10 +652,6 @@ public final class TraceFileAdapter {
         }
     }
 
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value);
-    }
-
     private static String optionalText(Object value) {
         if (value == null) {
             return null;
@@ -678,11 +677,4 @@ public final class TraceFileAdapter {
         return maps;
     }
 
-    private static List<?> asList(Object value) {
-        return Values.asList(value);
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

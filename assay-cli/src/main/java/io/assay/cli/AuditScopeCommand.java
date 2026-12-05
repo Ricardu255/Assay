@@ -16,6 +16,7 @@ import io.assay.report.Reporting;
 import io.assay.selection.TestSelectionService;
 import io.assay.store.Results;
 import io.assay.support.AtomicFiles;
+import io.assay.support.Ids;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,7 +48,7 @@ final class AuditScopeCommand {
 
         Path output = args.path("output") != null
                 ? args.path("output")
-                : Path.of(".assay", "audits").resolve(CliIds.shortId());
+                : Path.of(".assay", "audits").resolve(Ids.shortId());
         List<String> missing = new ArrayList<>();
         List<Map<String, Object>> runs = executeSelectedTests(args, snapshot, selection, output, missing);
 
@@ -172,7 +173,7 @@ final class AuditScopeCommand {
                     CaseLoader.loadCases(caseFile, suite),
                     suite,
                     "online",
-                    "scope-" + CliIds.shortId() + "-" + suite,
+                    "scope-" + Ids.shortId() + "-" + suite,
                     false);
             Reporting.writeRunArtifacts(summary, output.resolve("tests").resolve(suite));
             Map<String, Object> run = new LinkedHashMap<>();

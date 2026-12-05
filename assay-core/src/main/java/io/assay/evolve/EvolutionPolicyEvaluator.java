@@ -5,6 +5,7 @@ import io.assay.model.EvolutionPolicy;
 import io.assay.model.MetricObjective;
 import io.assay.model.QualityGate;
 import io.assay.model.ScenarioGate;
+import io.assay.model.Values;
 import io.assay.report.Fmt;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,24 +53,24 @@ final class EvolutionPolicyEvaluator {
             Map<String, Object> candidateRuns,
             List<String> rollback) {
         for (String role : EvolutionSupport.ROLES) {
-            if (!matchesTarget(EvolutionSupport.asMap(baselineRuns.get(role)), change, change.baselineVersion())
+            if (!matchesTarget(Values.asMap(baselineRuns.get(role)), change, change.baselineVersion())
                     || !matchesTarget(
-                            EvolutionSupport.asMap(candidateRuns.get(role)), change, change.candidateVersion())) {
+                            Values.asMap(candidateRuns.get(role)), change, change.candidateVersion())) {
                 rollback.add(role + ": target identity or version does not match candidate manifest");
             }
-            if (EvolutionSupport.incomplete(EvolutionSupport.asMap(baselineRuns.get(role)))) {
+            if (EvolutionSupport.incomplete(Values.asMap(baselineRuns.get(role)))) {
                 rollback.add(role + ": baseline run is incomplete (budget exhausted)");
             }
-            if (EvolutionSupport.incomplete(EvolutionSupport.asMap(candidateRuns.get(role)))) {
+            if (EvolutionSupport.incomplete(Values.asMap(candidateRuns.get(role)))) {
                 rollback.add(role + ": candidate run is incomplete (budget exhausted)");
             }
         }
     }
 
     private void checkRegression(Map<String, Object> comparisons, List<String> rollback) {
-        Map<String, Object> regression = EvolutionSupport.asMap(comparisons.get("regression"));
+        Map<String, Object> regression = Values.asMap(comparisons.get("regression"));
         if (policy.requireRegressionPass()
-                && EvolutionSupport.intValue(EvolutionSupport.asMap(regression.get("candidate")).get("hard_failures"))
+                && EvolutionSupport.intValue(Values.asMap(regression.get("candidate")).get("hard_failures"))
                         > 0) {
             rollback.add("regression: candidate has hard failures");
         }
@@ -83,10 +84,10 @@ final class EvolutionPolicyEvaluator {
     }
 
     private void checkHoldout(Map<String, Object> comparisons, List<String> rollback) {
-        Map<String, Object> holdout = EvolutionSupport.asMap(comparisons.get("holdout"));
+        Map<String, Object> holdout = Values.asMap(comparisons.get("holdout"));
         if (policy.requireHoldoutPass()
                 && EvolutionSupport.intValue(
-                                EvolutionSupport.asMap(holdout.get("candidate")).get("hard_failures"))
+                                Values.asMap(holdout.get("candidate")).get("hard_failures"))
                         > 0) {
             rollback.add("holdout: candidate has hard failures");
         }
@@ -103,11 +104,11 @@ final class EvolutionPolicyEvaluator {
     private void checkScenarioGates(Map<String, Object> comparisons, List<String> rollback) {
         for (ScenarioGate gate : policy.scenarioGates()) {
             for (String role : gate.roles()) {
-                Map<String, Object> scenarios = EvolutionSupport.asMap(
-                        EvolutionSupport.asMap(comparisons.get(role)).get("scenarios"));
+                Map<String, Object> scenarios = Values.asMap(
+                        Values.asMap(comparisons.get(role)).get("scenarios"));
                 Object rawScenario = scenarios.get(gate.scenario());
                 Map<String, Object> scenario = rawScenario instanceof Map
-                        ? EvolutionSupport.asMap(rawScenario)
+                        ? Values.asMap(rawScenario)
                         : null;
                 if (scenario == null || scenario.get("candidate") == null) {
                     rollback.add(role + "/" + gate.scenario() + ": configured scenario is missing");
@@ -120,7 +121,7 @@ final class EvolutionPolicyEvaluator {
 
     private static void checkScenarioGate(
             String role, ScenarioGate gate, Map<String, Object> scenario, List<String> rollback) {
-        Map<String, Object> candidateMetrics = EvolutionSupport.asMap(scenario.get("candidate"));
+        Map<String, Object> candidateMetrics = Values.asMap(scenario.get("candidate"));
         if (EvolutionSupport.intValue(candidateMetrics.get("case_count")) < gate.minimumCaseCount()) {
             rollback.add(role + "/" + gate.scenario() + ": scenario has fewer than "
                     + gate.minimumCaseCount() + " cases");
@@ -146,9 +147,9 @@ final class EvolutionPolicyEvaluator {
     private void checkQualityGates(Map<String, Object> comparisons, List<String> rollback) {
         for (QualityGate gate : policy.qualityGates()) {
             for (String role : gate.roles()) {
-                Map<String, Object> comparison = EvolutionSupport.asMap(comparisons.get(role));
+                Map<String, Object> comparison = Values.asMap(comparisons.get(role));
                 Map<String, Object> transitions =
-                        EvolutionSupport.asMap(comparison.get("case_transitions"));
+                        Values.asMap(comparison.get("case_transitions"));
                 int caseCount = EvolutionSupport.intValue(transitions.get("case_count"));
                 if (caseCount == 0) {
                     rollback.add(role + ": quality gate has no evaluated cases");
@@ -171,7 +172,7 @@ final class EvolutionPolicyEvaluator {
             Map<String, Object> transitions,
             List<String> rollback) {
         double passRate = EvolutionSupport.doubleValue(
-                EvolutionSupport.asMap(comparison.get("candidate")).get("hard_pass_rate"));
+                Values.asMap(comparison.get("candidate")).get("hard_pass_rate"));
         if (gate.minimumHardPassRate() != null
                 && passRate < gate.minimumHardPassRate() - METRIC_EPSILON) {
             rollback.add(role + ": hard pass rate " + Fmt.percent1(passRate)
@@ -200,12 +201,12 @@ final class EvolutionPolicyEvaluator {
             List<String> improvementEvidence) {
         for (MetricObjective objective : policy.objectives()) {
             for (String role : EvolutionSupport.ROLES) {
-                Map<String, Object> comparison = EvolutionSupport.asMap(comparisons.get(role));
-                Object baselineValue = EvolutionSupport.asMap(
-                                EvolutionSupport.asMap(comparison.get("baseline")).get("objectives"))
+                Map<String, Object> comparison = Values.asMap(comparisons.get(role));
+                Object baselineValue = Values.asMap(
+                                Values.asMap(comparison.get("baseline")).get("objectives"))
                         .get(objective.name());
-                Object candidateValue = EvolutionSupport.asMap(
-                                EvolutionSupport.asMap(comparison.get("candidate")).get("objectives"))
+                Object candidateValue = Values.asMap(
+                                Values.asMap(comparison.get("candidate")).get("objectives"))
                         .get(objective.name());
                 if (baselineValue == null || candidateValue == null) {
                     if (objective.required()) {
@@ -249,7 +250,7 @@ final class EvolutionPolicyEvaluator {
 
     private static void checkImprovement(
             Map<String, Object> comparisons, List<String> improvementEvidence) {
-        Map<String, Object> improvement = EvolutionSupport.asMap(comparisons.get("improvement"));
+        Map<String, Object> improvement = Values.asMap(comparisons.get("improvement"));
         if (EvolutionSupport.doubleValue(improvement.get("hard_pass_rate_delta")) > 0) {
             improvementEvidence.add("improvement: hard pass rate increased");
         }
@@ -283,10 +284,10 @@ final class EvolutionPolicyEvaluator {
     private static boolean matchesTarget(
             Map<String, Object> summary, EvolutionCandidate candidate, String version) {
         List<Map<String, Object>> traces = new ArrayList<>();
-        for (Object rawResult : EvolutionSupport.asList(summary.get("results"))) {
-            Object trace = EvolutionSupport.asMap(rawResult).get("trace");
+        for (Object rawResult : Values.asList(summary.get("results"))) {
+            Object trace = Values.asMap(rawResult).get("trace");
             if (trace instanceof Map) {
-                traces.add(EvolutionSupport.asMap(trace));
+                traces.add(Values.asMap(trace));
             }
         }
         if (traces.isEmpty()) {
@@ -304,8 +305,8 @@ final class EvolutionPolicyEvaluator {
 
     private static int criticalRegressions(Map<String, Object> transitions) {
         int count = 0;
-        for (Object rawRegression : EvolutionSupport.asList(transitions.get("regressed"))) {
-            if (Boolean.TRUE.equals(EvolutionSupport.asMap(rawRegression).get("critical"))) {
+        for (Object rawRegression : Values.asList(transitions.get("regressed"))) {
+            if (Boolean.TRUE.equals(Values.asMap(rawRegression).get("critical"))) {
                 count++;
             }
         }

@@ -7,6 +7,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Rule;
 import io.assay.model.RunContext;
 import io.assay.model.TraceEvent;
+import io.assay.model.Values;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,7 +71,7 @@ public final class IntentRouterAdapters {
         String message = Shared.text(evalCase.payload(), "message").toLowerCase();
         boolean isSupport = SUPPORT_TERMS.stream().anyMatch(message::contains);
         String route = supportRouting && isSupport ? "SUPPORT" : "GENERAL";
-        Map<String, Object> expected = Shared.asMap(evalCase.expected());
+        Map<String, Object> expected = Values.asMap(evalCase.expected());
         double quality = route.equals(String.valueOf(expected.get("route"))) ? 0.9 : 0.2;
 
         Map<String, Object> handle = new LinkedHashMap<>();
@@ -82,7 +83,7 @@ public final class IntentRouterAdapters {
     }
 
     private static NormalizedTrace readTrace(Object handle, String version) {
-        Map<String, Object> values = Shared.asMap(handle);
+        Map<String, Object> values = Values.asMap(handle);
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("route", values.get("route"));
         fields.put("quality", values.get("quality"));

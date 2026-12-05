@@ -108,7 +108,7 @@ public record EvolutionPolicy(
         }
         if (value.get("objectives") instanceof List<?> items) {
             for (Object item : items) {
-                objectives.add(MetricObjective.fromDict(EvalCase.asMap(item)));
+                objectives.add(MetricObjective.fromDict(Values.asMap(item)));
             }
         }
         List<ScenarioGate> gates = new ArrayList<>();
@@ -117,7 +117,7 @@ public record EvolutionPolicy(
         }
         if (value.get("scenario_gates") instanceof List<?> items) {
             for (Object item : items) {
-                gates.add(ScenarioGate.fromDict(EvalCase.asMap(item)));
+                gates.add(ScenarioGate.fromDict(Values.asMap(item)));
             }
         }
         List<QualityGate> qualityGates = new ArrayList<>();
@@ -126,7 +126,7 @@ public record EvolutionPolicy(
         }
         if (value.get("quality_gates") instanceof List<?> items) {
             for (Object item : items) {
-                qualityGates.add(QualityGate.fromDict(EvalCase.asMap(item)));
+                qualityGates.add(QualityGate.fromDict(Values.asMap(item)));
             }
         }
         return new EvolutionPolicy(

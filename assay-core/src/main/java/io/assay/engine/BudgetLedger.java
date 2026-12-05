@@ -182,7 +182,7 @@ public final class BudgetLedger {
         }
     }
 
-    public synchronized boolean exhausted() {
+    synchronized boolean exhausted() {
         return exhausted;
     }
 
@@ -192,10 +192,6 @@ public final class BudgetLedger {
             return;
         }
         releaseReserved(reservation);
-    }
-
-    public synchronized boolean overrun() {
-        return overrun;
     }
 
     public synchronized Map<String, Object> snapshot() {

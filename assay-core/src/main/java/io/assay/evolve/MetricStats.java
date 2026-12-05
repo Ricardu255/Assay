@@ -1,6 +1,7 @@
 package io.assay.evolve;
 
 import io.assay.model.MetricObjective;
+import io.assay.model.Values;
 import io.assay.report.MetricSummary;
 import io.assay.report.RuleStats;
 import java.util.ArrayList;
@@ -19,12 +20,12 @@ public final class MetricStats {
     /** Per-metric summary of one run, including every configured objective. */
     public static Map<String, Object> summarizeMetrics(
             Map<String, Object> summary, List<MetricObjective> objectives) {
-        List<Object> results = EvolutionSupport.asList(summary.get("results"));
+        List<Object> results = Values.asList(summary.get("results"));
         int caseCount = results.size();
         List<Double> latencies = new ArrayList<>();
         List<Double> steps = new ArrayList<>();
         for (Object rawResult : results) {
-            Map<String, Object> trace = EvolutionSupport.asMap(EvolutionSupport.asMap(rawResult).get("trace"));
+            Map<String, Object> trace = Values.asMap(Values.asMap(rawResult).get("trace"));
             Double latency = traceMetric(trace, "latency_ms");
             Double stepCount = traceMetric(trace, "steps");
             if (latency != null && Double.isFinite(latency)) {
@@ -42,9 +43,9 @@ public final class MetricStats {
         for (String metric : List.of("llm_calls", "input_tokens", "output_tokens", "total_tokens", "cost_usd")) {
             List<Double> values = new ArrayList<>();
             for (Object rawResult : results) {
-                Object trace = EvolutionSupport.asMap(rawResult).get("trace");
+                Object trace = Values.asMap(rawResult).get("trace");
                 Double value = traceMetric(
-                        trace instanceof Map ? EvolutionSupport.asMap(trace) : Map.of(), metric);
+                        trace instanceof Map ? Values.asMap(trace) : Map.of(), metric);
                 if (value != null && Double.isFinite(value)) {
                     values.add(value);
                 }
@@ -89,10 +90,10 @@ public final class MetricStats {
     /** Per-scenario counts, so a gate can look at one slice instead of the average. */
     public static Map<String, Map<String, Object>> summarizeScenarios(Map<String, Object> summary) {
         Map<String, Map<String, Object>> scenarios = new LinkedHashMap<>();
-        for (Object rawResult : EvolutionSupport.asList(summary.get("results"))) {
-            Map<String, Object> result = EvolutionSupport.asMap(rawResult);
+        for (Object rawResult : Values.asList(summary.get("results"))) {
+            Map<String, Object> result = Values.asMap(rawResult);
             String scenario = String.valueOf(
-                    EvolutionSupport.asMap(result.get("case")).getOrDefault("scenario", "default"));
+                    Values.asMap(result.get("case")).getOrDefault("scenario", "default"));
             Map<String, Object> metrics = scenarios.computeIfAbsent(scenario, key -> {
                 Map<String, Object> fresh = new LinkedHashMap<>();
                 fresh.put("case_count", 0);
@@ -155,8 +156,8 @@ public final class MetricStats {
         names.addAll(candidate.keySet());
         Map<String, Object> result = new LinkedHashMap<>();
         for (String name : names) {
-            Map<String, Object> left = EvolutionSupport.asMap(baseline.get(name));
-            Map<String, Object> right = EvolutionSupport.asMap(candidate.get(name));
+            Map<String, Object> left = Values.asMap(baseline.get(name));
+            Map<String, Object> right = Values.asMap(candidate.get(name));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("baseline", left.isEmpty() ? null : left);
             row.put("candidate", right.isEmpty() ? null : right);
@@ -174,7 +175,7 @@ public final class MetricStats {
 
     /** Reads one numeric metric out of a normalized trace, or null when the trace does not carry it. */
     static Double traceMetric(Map<String, Object> trace, String metric) {
-        Map<String, Object> fields = EvolutionSupport.asMap(trace.get("fields"));
+        Map<String, Object> fields = Values.asMap(trace.get("fields"));
         Map<String, String> aliases = Map.of(
                 "model_calls", "llm_call_count", "llm_calls", "llm_call_count", "tokens", "total_tokens");
         String fieldName = aliases.getOrDefault(metric, metric);
@@ -187,11 +188,11 @@ public final class MetricStats {
         if (!(trace.get("events") instanceof List<?>)) {
             return null;
         }
-        List<Object> events = EvolutionSupport.asList(trace.get("events"));
+        List<Object> events = Values.asList(trace.get("events"));
         if (List.of("latency_ms", "duration_ms").contains(metric)) {
             double total = 0;
             for (Object rawEvent : events) {
-                Object duration = EvolutionSupport.asMap(rawEvent).get("duration_ms");
+                Object duration = Values.asMap(rawEvent).get("duration_ms");
                 if (!(duration instanceof Number number) || !Double.isFinite(number.doubleValue())) {
                     return null;
                 }
@@ -206,7 +207,7 @@ public final class MetricStats {
             int total = 0;
             for (Object rawEvent : events) {
                 String spanType = String.valueOf(
-                        EvolutionSupport.asMap(EvolutionSupport.asMap(rawEvent).get("fields"))
+                        Values.asMap(Values.asMap(rawEvent).get("fields"))
                                 .getOrDefault("span_type", ""));
                 if (List.of("generation", "response").contains(spanType)) {
                     total++;
@@ -218,12 +219,12 @@ public final class MetricStats {
     }
 
     private static List<Double> objectiveSamples(Map<String, Object> summary, MetricObjective objective) {
-        List<Object> results = EvolutionSupport.asList(summary.get("results"));
+        List<Object> results = Values.asList(summary.get("results"));
         List<Double> values = new ArrayList<>();
         for (Object rawResult : results) {
-            Map<String, Object> result = EvolutionSupport.asMap(rawResult);
+            Map<String, Object> result = Values.asMap(rawResult);
             Object traceValue = result.get("trace");
-            Map<String, Object> trace = traceValue instanceof Map ? EvolutionSupport.asMap(traceValue) : Map.of();
+            Map<String, Object> trace = traceValue instanceof Map ? Values.asMap(traceValue) : Map.of();
             Map<String, Object> builtins = new LinkedHashMap<>();
             builtins.put("hard_pass", Boolean.TRUE.equals(result.get("hard_pass")) ? 1.0 : 0.0);
             builtins.put("soft_warning_count", (double) EvolutionSupport.intValue(result.get("soft_warning_count")));
@@ -268,8 +269,8 @@ public final class MetricStats {
         String wanted = objectiveMetric.startsWith("metric:")
                 ? objectiveMetric.substring("metric:".length())
                 : objectiveMetric;
-        for (Object raw : EvolutionSupport.asList(result.get("metrics"))) {
-            Map<String, Object> metric = EvolutionSupport.asMap(raw);
+        for (Object raw : Values.asList(result.get("metrics"))) {
+            Map<String, Object> metric = Values.asMap(raw);
             if (!wanted.equals(String.valueOf(metric.get("name")))) {
                 continue;
             }
@@ -292,8 +293,8 @@ public final class MetricStats {
         names.addAll(candidate.keySet());
         Map<String, Object> result = new LinkedHashMap<>();
         for (String name : names) {
-            Map<String, Object> left = EvolutionSupport.asMap(baseline.get(name));
-            Map<String, Object> right = EvolutionSupport.asMap(candidate.get(name));
+            Map<String, Object> left = Values.asMap(baseline.get(name));
+            Map<String, Object> right = Values.asMap(candidate.get(name));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("baseline", left.isEmpty() ? null : left);
             row.put("candidate", right.isEmpty() ? null : right);

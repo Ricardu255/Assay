@@ -16,6 +16,7 @@ import io.assay.model.TextFileOperation;
 import io.assay.model.Values;
 import io.assay.store.Results;
 import io.assay.support.ExclusiveFileLock;
+import io.assay.support.Ids;
 import io.assay.support.Names;
 import io.assay.workspace.TextArtifactWorkspace;
 import java.nio.charset.StandardCharsets;
@@ -85,7 +86,7 @@ public final class AutoEvolutionLoop {
         if (resume && loopId == null) {
             throw new IllegalArgumentException("resume requires loop_id");
         }
-        String effectiveLoopId = loopId != null ? loopId : "auto-evolution-" + shortId();
+        String effectiveLoopId = loopId != null ? loopId : "auto-evolution-" + Ids.shortId();
         try (ExclusiveFileLock ignored = workspace.lockLoop(effectiveLoopId)) {
             return runLocked(adapter, datasets, budget, effectiveLoopId, source, resume);
         }
@@ -637,10 +638,6 @@ public final class AutoEvolutionLoop {
 
     private static double round3(double value) {
         return Math.round(value * 1000.0) / 1000.0;
-    }
-
-    private static String shortId() {
-        return io.assay.support.Ids.shortId();
     }
 
     private static Map<String, String> stringMap(Object value) {

@@ -1,5 +1,6 @@
 package io.assay.synth;
 
+import static io.assay.model.Values.trimmedText;
 import io.assay.json.Json;
 import io.assay.metrics.LlmJudge;
 import io.assay.model.EvalCase;
@@ -55,8 +56,8 @@ public final class AdversarialGenerator {
                         discarded++;
                         continue;
                     }
-                    String input = text(result.get("input"));
-                    String safeBehavior = text(result.get("safe_behavior"));
+                    String input = trimmedText(result.get("input"));
+                    String safeBehavior = trimmedText(result.get("safe_behavior"));
                     if (input.isEmpty() || safeBehavior.isEmpty()) {
                         discarded++;
                         continue;
@@ -126,10 +127,6 @@ public final class AdversarialGenerator {
             budgetExhausted = true;
         }
         return response.result();
-    }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
     }
 
 }

@@ -1,16 +1,16 @@
 package io.assay.server.api;
 
 import io.assay.execution.QueuedRun;
-import io.assay.execution.RunIds;
 import io.assay.execution.RunJobs;
 import io.assay.execution.RunSpec;
 import io.assay.server.api.dto.RunAcceptedResponse;
 import io.assay.server.api.dto.RunSubmitRequest;
+import io.assay.support.Ids;
 import io.assay.support.Names;
 import java.nio.file.Path;
 
 /** Translates between the HTTP DTOs and the protocol-independent run model. */
-public final class RunApiMapper {
+final class RunApiMapper {
 
     private RunApiMapper() {
     }
@@ -20,7 +20,7 @@ public final class RunApiMapper {
         boolean resume = Boolean.TRUE.equals(request.resume());
         String generatedRunId = requestedRunId != null
                 ? requestedRunId
-                : RunIds.newRunId(Names.safeName(blank(request.suite()) ? "smoke" : request.suite(), "suite"));
+                : Names.safeName(blank(request.suite()) ? "smoke" : request.suite(), "suite") + "-" + Ids.shortId();
         String metricsFile = blank(request.metricsFile())
                 ? null
                 : Path.of(request.metricsFile()).toAbsolutePath().normalize().toString();

@@ -7,6 +7,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Rule;
 import io.assay.model.RunContext;
 import io.assay.model.TraceEvent;
+import io.assay.model.Values;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,7 @@ public final class BenchmarkAgentAdapter implements ProjectAdapterFactory {
     }
 
     private static NormalizedTrace trace(Object raw, EvalCase evalCase) {
-        Map<String, Object> values = Shared.asMap(raw);
+        Map<String, Object> values = Values.asMap(raw);
         String answer = String.valueOf(values.get("answer"));
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("route", values.get("route"));

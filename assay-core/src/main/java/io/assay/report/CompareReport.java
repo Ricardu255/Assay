@@ -1,6 +1,7 @@
 package io.assay.report;
 
-import io.assay.model.Values;
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -313,11 +314,4 @@ public final class CompareReport {
         return value == null ? "unknown" : String.valueOf(value);
     }
 
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
-
-    private static List<Object> asList(Object value) {
-        return Values.asList(value);
-    }
 }

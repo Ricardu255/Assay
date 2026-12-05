@@ -21,11 +21,6 @@ public final class MetricPresets {
     private MetricPresets() {
     }
 
-    /** Preset names accepted by the CLI, in documentation order. */
-    public static List<String> names() {
-        return NAMES;
-    }
-
     /** Resolves a preset name to metrics; a blank name means {@link #NONE}. */
     public static List<Metric> resolve(String name) {
         String preset = name == null || name.isBlank() ? NONE : name.trim();

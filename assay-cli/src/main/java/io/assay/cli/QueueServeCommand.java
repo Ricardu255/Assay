@@ -1,6 +1,7 @@
 package io.assay.cli;
 
 import io.assay.runner.JobStore;
+import io.assay.support.Ids;
 import io.assay.web.DashboardServer;
 import java.awt.Desktop;
 import java.io.IOException;
@@ -31,7 +32,7 @@ final class QueueServeCommand {
                             Math.max(250, Math.round(Math.max(0.25, args.decimal("poll")) * 1000));
                     String workerId = args.string("worker-id");
                     if (workerId == null || workerId.isBlank()) {
-                        workerId = "dashboard-worker-" + CliIds.shortId();
+                        workerId = "dashboard-worker-" + Ids.shortId();
                     }
                     String finalWorkerId = workerId;
                     workerThread = new Thread(

@@ -1,7 +1,7 @@
 package io.assay.engine;
 
+import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
-import io.assay.model.Values;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +87,4 @@ public final class CostEstimator {
         return null;
     }
 
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
 }

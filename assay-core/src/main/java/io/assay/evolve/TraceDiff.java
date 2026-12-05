@@ -1,6 +1,8 @@
 package io.assay.evolve;
 
-import io.assay.model.Values;
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
+import static io.assay.model.Values.text;
 import io.assay.rules.ValueOps;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -469,18 +471,6 @@ public final class TraceDiff {
         List<Object> values = new ArrayList<>(1);
         values.add(value);
         return values;
-    }
-
-    private static String text(Object value) {
-        return value == null ? "" : String.valueOf(value);
-    }
-
-    private static List<?> asList(Object value) {
-        return Values.asList(value);
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
     }
 
     /** Mutable accumulator for one field comparison. */

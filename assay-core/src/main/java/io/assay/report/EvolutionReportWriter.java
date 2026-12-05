@@ -1,8 +1,9 @@
 package io.assay.report;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
+import static io.assay.model.Values.text;
 import static io.assay.report.ReportSupport.DASH;
-import static io.assay.report.ReportSupport.asList;
-import static io.assay.report.ReportSupport.asMap;
 import static io.assay.report.ReportSupport.cell;
 import static io.assay.report.ReportSupport.deltaText;
 import static io.assay.report.ReportSupport.doubleValue;
@@ -15,7 +16,6 @@ import static io.assay.report.ReportSupport.renderOptional;
 import static io.assay.report.ReportSupport.sampleCoverage;
 import static io.assay.report.ReportSupport.samples;
 import static io.assay.report.ReportSupport.scoreText;
-import static io.assay.report.ReportSupport.text;
 import io.assay.json.Json;
 import io.assay.support.AtomicFiles;
 import java.nio.file.Path;

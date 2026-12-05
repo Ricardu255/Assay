@@ -8,6 +8,7 @@ import io.assay.model.ProjectAdapter;
 import io.assay.model.Rule;
 import io.assay.model.TextCandidate;
 import io.assay.model.TraceEvent;
+import io.assay.model.Values;
 import io.assay.support.AtomicFiles;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -69,7 +70,7 @@ public final class IntentRouterAutoEvolution implements AutoEvolutionAdapterFact
                 (evalCase, context) -> {
                     String message = Shared.text(evalCase.payload(), "message").toLowerCase();
                     String route = keywords.stream().anyMatch(message::contains) ? "SUPPORT" : "GENERAL";
-                    Map<String, Object> expected = Shared.asMap(evalCase.expected());
+                    Map<String, Object> expected = Values.asMap(evalCase.expected());
                     double quality = route.equals(String.valueOf(expected.get("route"))) ? 0.9 : 0.2;
                     Map<String, Object> handle = new LinkedHashMap<>();
                     handle.put("trace_id", context.runId() + "-" + evalCase.caseId());
@@ -78,7 +79,7 @@ public final class IntentRouterAutoEvolution implements AutoEvolutionAdapterFact
                     return handle;
                 },
                 (handle, evalCase) -> {
-                    Map<String, Object> values = Shared.asMap(handle);
+                    Map<String, Object> values = Values.asMap(handle);
                     Map<String, Object> fields = new LinkedHashMap<>();
                     fields.put("route", values.get("route"));
                     fields.put("quality", values.get("quality"));
@@ -101,9 +102,9 @@ public final class IntentRouterAutoEvolution implements AutoEvolutionAdapterFact
         List<String> failedIds = new ArrayList<>();
         if (summary.get("results") instanceof List<?> results) {
             for (Object rawResult : results) {
-                Map<String, Object> result = Shared.asMap(rawResult);
+                Map<String, Object> result = Values.asMap(rawResult);
                 if (!Boolean.TRUE.equals(result.get("hard_pass"))) {
-                    failedIds.add(String.valueOf(Shared.asMap(result.get("case")).get("case_id")));
+                    failedIds.add(String.valueOf(Values.asMap(result.get("case")).get("case_id")));
                 }
             }
         }

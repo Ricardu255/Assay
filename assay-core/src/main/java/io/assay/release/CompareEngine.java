@@ -1,10 +1,11 @@
 package io.assay.release;
 
+import static io.assay.model.Values.asList;
+import static io.assay.model.Values.asMap;
 import io.assay.compare.CompareGate;
 import io.assay.engine.CostEstimator;
 import io.assay.evolve.EvolutionEngine;
 import io.assay.model.EvalCase;
-import io.assay.model.Values;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -305,14 +306,6 @@ public final class CompareEngine {
         return value instanceof Number number && Double.isFinite(number.doubleValue())
                 ? number.doubleValue()
                 : null;
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
-    }
-
-    private static List<Object> asList(Object value) {
-        return Values.asList(value);
     }
 
     private static final class Slice {

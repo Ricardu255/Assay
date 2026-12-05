@@ -4,6 +4,7 @@ import io.assay.json.Json;
 import io.assay.model.CaseChecks;
 import io.assay.model.CaseResult;
 import io.assay.model.CheckResult;
+import io.assay.model.Values;
 import io.assay.support.Names;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -61,7 +62,7 @@ final class JdbcCaseRepository {
                     if (!Objects.equals(result.runId(), runId)) {
                         throw new IllegalArgumentException("a result batch must belong to one run");
                     }
-                    Map<String, Object> payload = JdbcSupport.asMap(Json.normalize(result.toJson()));
+                    Map<String, Object> payload = Values.asMap(Json.normalize(result.toJson()));
                     payload.put("hard_pass", result.hardPass());
                     payload.put("soft_warning_count", result.softWarningCount());
                     String json = Json.write(payload);
@@ -132,7 +133,7 @@ final class JdbcCaseRepository {
                     throw new IllegalStateException("stored result has no checks array: " + runId + "/" + caseId);
                 }
                 List<Object> checks = new ArrayList<>((List<?>) rawChecks);
-                Map<String, Object> payload = JdbcSupport.asMap(Json.normalize(check.toJson()));
+                Map<String, Object> payload = Values.asMap(Json.normalize(check.toJson()));
                 if (checks.contains(payload)) {
                     connection.commit();
                     return;

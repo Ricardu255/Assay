@@ -1,11 +1,11 @@
 package io.assay.llm;
 
+import static io.assay.model.Values.asMap;
 import io.assay.engine.LlmReviewer;
 import io.assay.json.Json;
 import io.assay.model.CheckResult;
 import io.assay.model.EvalCase;
 import io.assay.model.NormalizedTrace;
-import io.assay.model.Values;
 import io.assay.selection.TestSelectionService;
 import java.io.IOException;
 import java.net.URI;
@@ -206,10 +206,6 @@ public record OpenAiCompatibleReviewer(
         } catch (NumberFormatException ignored) {
             return fallback;
         }
-    }
-
-    private static Map<String, Object> asMap(Object value) {
-        return Values.asMap(value);
     }
 
     /** Raised when the provider cannot be reached or answers with something unusable. */

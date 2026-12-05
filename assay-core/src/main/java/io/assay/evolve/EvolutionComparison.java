@@ -1,6 +1,7 @@
 package io.assay.evolve;
 
 import io.assay.model.EvalCase;
+import io.assay.model.Values;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,9 +62,9 @@ public final class EvolutionComparison {
 
     private static Map<String, Map<String, Object>> resultsByCase(Map<String, Object> summary) {
         Map<String, Map<String, Object>> byCase = new LinkedHashMap<>();
-        for (Object rawResult : EvolutionSupport.asList(summary.get("results"))) {
-            Map<String, Object> result = EvolutionSupport.asMap(rawResult);
-            String caseId = String.valueOf(EvolutionSupport.asMap(result.get("case")).getOrDefault("case_id", ""));
+        for (Object rawResult : Values.asList(summary.get("results"))) {
+            Map<String, Object> result = Values.asMap(rawResult);
+            String caseId = String.valueOf(Values.asMap(result.get("case")).getOrDefault("case_id", ""));
             if (!caseId.isEmpty()) {
                 byCase.put(caseId, result);
             }
@@ -79,7 +80,7 @@ public final class EvolutionComparison {
         row.put("candidate_trace_id", traceId(candidate));
         Map<String, Object> diff =
                 TraceDiff.compare(traceOf(baseline), traceOf(candidate), evalCase.metadata());
-        row.put("first_divergence", EvolutionSupport.asMap(diff.get("first_divergence")));
+        row.put("first_divergence", Values.asMap(diff.get("first_divergence")));
         row.put("divergence_count", diff.get("divergence_count"));
         row.put("alignment", diff.get("alignment"));
         row.put("divergences", diff.get("divergences"));
@@ -96,8 +97,8 @@ public final class EvolutionComparison {
 
     private static List<Map<String, Object>> failedChecks(Map<String, Object> result) {
         List<Map<String, Object>> failed = new ArrayList<>();
-        for (Object rawCheck : EvolutionSupport.asList(result.get("checks"))) {
-            Map<String, Object> check = EvolutionSupport.asMap(rawCheck);
+        for (Object rawCheck : Values.asList(result.get("checks"))) {
+            Map<String, Object> check = Values.asMap(rawCheck);
             if (!Boolean.TRUE.equals(check.get("passed"))) {
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("layer", check.get("layer"));
@@ -111,7 +112,7 @@ public final class EvolutionComparison {
     }
 
     private static Map<String, Object> traceOf(Map<String, Object> result) {
-        return result == null ? Map.of() : EvolutionSupport.asMap(result.get("trace"));
+        return result == null ? Map.of() : Values.asMap(result.get("trace"));
     }
 
     private static String traceId(Map<String, Object> result) {

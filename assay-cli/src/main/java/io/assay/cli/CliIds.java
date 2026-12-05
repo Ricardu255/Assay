@@ -9,10 +9,6 @@ final class CliIds {
     private CliIds() {
     }
 
-    static String shortId() {
-        return io.assay.support.Ids.shortId();
-    }
-
     /** Stable 12-hex-character id derived from an idempotency key, not from wall-clock state. */
     static String stableId(String key) {
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8))

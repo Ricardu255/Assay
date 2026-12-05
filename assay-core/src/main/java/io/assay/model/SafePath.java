@@ -16,7 +16,7 @@ public final class SafePath {
     }
 
     /** Returns the normalised segment list, or throws when the value is not a safe relative path. */
-    public static List<String> segments(String value) {
+    private static List<String> segments(String value) {
         List<String> segments = new ArrayList<>();
         for (String segment : value.split("/", -1)) {
             if (segment.isEmpty() || ".".equals(segment)) {
