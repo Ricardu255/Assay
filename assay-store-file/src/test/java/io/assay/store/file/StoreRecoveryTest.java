@@ -33,6 +33,23 @@ class StoreRecoveryTest {
     }
 
     @Test
+    void reopeningKeepsOnlyTheLastReviewWithoutChangingTheCase(@TempDir Path root) {
+        initialize(root);
+        try (ResultStore store = new ResultStore(root)) {
+            store.saveReview("run", "A", "accepted", "first");
+            store.saveReview("run", "A", "rejected", "second");
+        }
+        try (ResultStore store = new ResultStore(root)) {
+            assertTrue(store.listReviewedResults("accepted").isEmpty());
+            List<Map<String, Object>> latest = store.listReviewedResults(null);
+            assertEquals(1, latest.size());
+            assertEquals("rejected", latest.get(0).get("human_decision"));
+            assertEquals("second", latest.get(0).get("human_final_conclusion"));
+            assertFalse(store.listResults("run").get(0).containsKey("human_decision"));
+        }
+    }
+
+    @Test
     void truncationThenAnotherInterruptionPreservesNewCommittedResults(@TempDir Path root) throws Exception {
         Path log = initialize(root);
         Files.writeString(log, "{\"case\":", StandardCharsets.UTF_8, StandardOpenOption.APPEND);

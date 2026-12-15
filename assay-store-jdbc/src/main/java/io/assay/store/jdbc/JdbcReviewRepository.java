@@ -1,5 +1,6 @@
 package io.assay.store.jdbc;
 
+import io.assay.store.Results;
 import io.assay.support.Names;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -8,11 +9,9 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /** Human review persistence for {@link JdbcResultStore}. */
@@ -67,32 +66,6 @@ final class JdbcReviewRepository {
         } catch (SQLException error) {
             throw new IllegalStateException("cannot list reviews", error);
         }
-        Map<String, Map<String, Object>> latest = new LinkedHashMap<>();
-        for (Map<String, Object> review : reviews) {
-            latest.put(review.get("run_id") + "\0" + review.get("case_id"), review);
-        }
-        List<Map<String, Object>> selected = new ArrayList<>();
-        for (Map<String, Object> review : latest.values()) {
-            if (decision == null || Objects.equals(review.get("decision"), decision)) {
-                selected.add(review);
-            }
-        }
-        selected.sort(Comparator
-                .comparing((Map<String, Object> review) -> String.valueOf(review.get("reviewed_at")))
-                .thenComparing(review -> String.valueOf(review.get("case_id"))));
-        List<Map<String, Object>> results = new ArrayList<>();
-        for (Map<String, Object> review : selected) {
-            String runId = String.valueOf(review.get("run_id"));
-            String caseId = String.valueOf(review.get("case_id"));
-            Map<String, Object> record = cases.findCase(runId, caseId);
-            if (record == null) {
-                continue;
-            }
-            Map<String, Object> copy = new LinkedHashMap<>(record);
-            copy.put("human_decision", review.get("decision"));
-            copy.put("human_final_conclusion", review.get("final_conclusion"));
-            results.add(copy);
-        }
-        return results;
+        return Results.joinReviews(reviews, decision, cases::findCase);
     }
 }

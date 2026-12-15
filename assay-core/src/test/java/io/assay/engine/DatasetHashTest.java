@@ -20,7 +20,7 @@ class DatasetHashTest {
 
         String hash = RunIdentity.datasetHash(first);
 
-        assertEquals(64, hash.length());
+        assertEquals("143C562E48B3D54FDB1E1E0C7E0DE5579ABF1081726B32FD4784D64A975F4AD0", hash);
         assertEquals(hash, RunIdentity.datasetHash(reordered));
         assertNotEquals(hash, RunIdentity.datasetHash(Map.of("C1", "h2", "C2", "h2")));
     }

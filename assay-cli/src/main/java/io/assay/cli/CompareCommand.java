@@ -135,7 +135,13 @@ final class CompareCommand {
         if (results.isEmpty()) {
             throw new IllegalArgumentException("run has no stored cases: " + reference);
         }
-        return summaryFromResults(reference, results);
+        Map<String, Object> run;
+        try {
+            run = store.getRun(reference);
+        } catch (UnsupportedOperationException unsupported) {
+            run = null;
+        }
+        return summaryFromRun(reference, run, results);
     }
 
     private static boolean needsStore(String reference) {
@@ -147,8 +153,15 @@ final class CompareCommand {
         }
     }
 
-    private static Map<String, Object> summaryFromResults(
-            String reference, List<Map<String, Object>> results) {
+    /**
+     * Rebuilds the comparison input from a stored run record and its cases.
+     *
+     * <p>The persisted run record is the source of truth for {@code status}, the requested case
+     * count, and the dataset hash. Recomputing status only from the completed rows would hide a
+     * budget-exhausted or interrupted run and could let an incomplete candidate pass the gate.
+     */
+    private static Map<String, Object> summaryFromRun(
+            String reference, Map<String, Object> run, List<Map<String, Object>> results) {
         String runId = reference;
         String suite = "custom";
         String source = "online";
@@ -171,14 +184,41 @@ final class CompareCommand {
             }
             softWarnings += Values.numberAsInt(result.get("soft_warning_count"));
         }
+        Map<String, Object> metadata = run == null
+                ? Map.of()
+                : Values.asMap(run.get("metadata_json"));
+        if (run != null) {
+            if (run.get("run_id") != null) {
+                runId = String.valueOf(run.get("run_id"));
+            }
+            if (run.get("suite") != null) {
+                suite = String.valueOf(run.get("suite"));
+            }
+            if (run.get("source") != null) {
+                source = String.valueOf(run.get("source"));
+            }
+        }
+        String status = run != null && run.get("status") != null
+                ? String.valueOf(run.get("status"))
+                : hardFailures == 0 ? "passed" : "failed";
+        int requested = metadata.get("case_count") instanceof Number number
+                ? number.intValue()
+                : results.size();
+        int skipped = Math.max(requested - results.size(), 0);
+
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("run_id", runId);
         summary.put("suite", suite);
         summary.put("source", source);
-        summary.put("status", hardFailures == 0 ? "passed" : "failed");
+        summary.put("status", status);
         summary.put("case_count", results.size());
+        summary.put("requested_case_count", requested);
+        summary.put("skipped_case_count", skipped);
         summary.put("hard_failures", hardFailures);
         summary.put("soft_warnings", softWarnings);
+        if (metadata.get("dataset_hash") != null) {
+            summary.put("dataset_hash", metadata.get("dataset_hash"));
+        }
         summary.put("results", rows);
         return summary;
     }

@@ -8,10 +8,8 @@ import io.assay.runner.RetryPolicy;
 import io.assay.support.Ids;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -19,10 +17,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Properties;
 import javax.sql.DataSource;
 
 /** JDBC-backed durable job queue with leases, cancellation, and bounded retries. */
@@ -53,25 +49,7 @@ public final class JdbcJobStore implements JobStore {
         if (url == null || !url.startsWith("jdbc:")) {
             throw new IllegalArgumentException("job store requires a jdbc: URL");
         }
-        Properties properties = new Properties();
-        String user = System.getenv("ASSAY_DB_USER");
-        String password = System.getenv("ASSAY_DB_PASSWORD");
-        if (user != null && !user.isBlank()) {
-            properties.setProperty("user", user);
-        }
-        if (password != null && !password.isBlank()) {
-            properties.setProperty("password", password);
-        }
-        String normalized = normalizeUrl(url);
-        return new JdbcJobStore(() -> DriverManager.getConnection(normalized, properties), retryPolicy);
-    }
-
-    private static String normalizeUrl(String url) {
-        String lower = url.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("jdbc:h2:file:") || lower.contains("db_close_delay")) {
-            return url;
-        }
-        return url + (url.endsWith(";") ? "" : ";") + "DB_CLOSE_DELAY=-1";
+        return new JdbcJobStore(JdbcConnectionFactory.fromUrl(url), retryPolicy);
     }
 
     private void ensureSchema() {
@@ -99,36 +77,14 @@ public final class JdbcJobStore implements JobStore {
             // Existing local stores predate idempotency/replay/backoff; add columns without a reset.
             // Metadata checks keep the DDL valid on H2, PostgreSQL and MySQL (which rejects
             // ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS).
-            ensureColumn(connection, statement, "idempotency_key", "varchar(128)");
-            ensureColumn(connection, statement, "replay_count", "int not null default 0");
-            ensureColumn(connection, statement, "next_attempt_at", "timestamp");
-            ensureColumn(connection, statement, "run_id", "varchar(128)");
+            JdbcSchema.ensureColumn(connection, statement, "assay_job", "idempotency_key", "varchar(128)");
+            JdbcSchema.ensureColumn(connection, statement, "assay_job", "replay_count", "int not null default 0");
+            JdbcSchema.ensureColumn(connection, statement, "assay_job", "next_attempt_at", "timestamp");
+            JdbcSchema.ensureColumn(connection, statement, "assay_job", "run_id", "varchar(128)");
             ensureIndex(connection, statement, "assay_job_idempotency", true, "idempotency_key");
             ensureIndex(connection, statement, "assay_job_run_id", false, "run_id");
         } catch (SQLException error) {
             throw new IllegalStateException("cannot initialize job store", error);
-        }
-    }
-
-    private static void ensureColumn(
-            Connection connection, Statement statement, String column, String definition)
-            throws SQLException {
-        if (hasColumn(connection, column)) {
-            return;
-        }
-        statement.execute("alter table assay_job add column " + column + " " + definition);
-    }
-
-    private static boolean hasColumn(Connection connection, String column) throws SQLException {
-        try (Statement probe = connection.createStatement();
-                ResultSet rows = probe.executeQuery("select * from assay_job where 1 = 0")) {
-            ResultSetMetaData meta = rows.getMetaData();
-            for (int index = 1; index <= meta.getColumnCount(); index++) {
-                if (column.equalsIgnoreCase(meta.getColumnName(index))) {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 

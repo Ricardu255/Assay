@@ -5,6 +5,7 @@ import static io.assay.model.Values.asMap;
 import io.assay.compare.CompareGate;
 import io.assay.engine.CostEstimator;
 import io.assay.evolve.EvolutionEngine;
+import io.assay.json.Json;
 import io.assay.model.EvalCase;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -59,16 +60,20 @@ public final class CompareEngine {
         Map<String, Object> baselineEstimated = CostEstimator.estimate(baselineResults);
 
         Map<String, Object> deltas = deltas(baselineMetrics, candidateMetrics);
+        Map<String, Object> datasetCheck =
+                datasetCheck(baselineSummary, candidateSummary, baselineResults, candidateResults);
         CompareGate.GateOutcome outcome = effectiveGate.evaluate(
                 baselineMetrics,
                 candidateMetrics,
                 transitions,
                 estimated,
                 incomplete(baselineSummary),
-                incomplete(candidateSummary));
+                incomplete(candidateSummary),
+                datasetCheck);
 
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("dataset", dataset(baselineSummary, candidateSummary));
+        report.put("dataset_check", datasetCheck);
         report.put("baseline", runView(baselineName, baselineSummary, baselineMetrics));
         report.put("candidate", runView(candidateName, candidateSummary, candidateMetrics));
         report.put("deltas", deltas);
@@ -93,6 +98,121 @@ public final class CompareEngine {
         view.put("status", summary.get("status"));
         view.putAll(metrics);
         return view;
+    }
+
+    /**
+     * Proves that the two runs describe the same dataset before their rates are compared.
+     *
+     * <p>Pass rates are only comparable on a shared case set. A candidate that drops hard cases or
+     * changes an expected answer can otherwise turn a regression into an apparent improvement.
+     */
+    private static Map<String, Object> datasetCheck(
+            Map<String, Object> baselineSummary,
+            Map<String, Object> candidateSummary,
+            List<Map<String, Object>> baselineResults,
+            List<Map<String, Object>> candidateResults) {
+        Map<String, Map<String, Object>> baselineByCase = resultsByCase(baselineResults);
+        Map<String, Map<String, Object>> candidateByCase = resultsByCase(candidateResults);
+        List<String> baselineOnly = new ArrayList<>();
+        List<String> candidateOnly = new ArrayList<>();
+        List<Map<String, Object>> changed = new ArrayList<>();
+        int common = 0;
+        int commonBaselinePasses = 0;
+        int commonCandidatePasses = 0;
+        for (Map.Entry<String, Map<String, Object>> entry : baselineByCase.entrySet()) {
+            String caseId = entry.getKey();
+            Map<String, Object> baselineResult = entry.getValue();
+            Map<String, Object> candidateResult = candidateByCase.get(caseId);
+            if (candidateResult == null) {
+                baselineOnly.add(caseId);
+                continue;
+            }
+            common++;
+            if (Boolean.TRUE.equals(baselineResult.get("hard_pass"))) {
+                commonBaselinePasses++;
+            }
+            if (Boolean.TRUE.equals(candidateResult.get("hard_pass"))) {
+                commonCandidatePasses++;
+            }
+            boolean inputChanged = !sameJson(caseInput(baselineResult), caseInput(candidateResult));
+            boolean expectedChanged =
+                    !sameJson(caseExpected(baselineResult), caseExpected(candidateResult));
+            if (inputChanged || expectedChanged) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("case_id", caseId);
+                row.put("input_changed", inputChanged);
+                row.put("expected_changed", expectedChanged);
+                changed.add(row);
+            }
+        }
+        for (String caseId : candidateByCase.keySet()) {
+            if (!baselineByCase.containsKey(caseId)) {
+                candidateOnly.add(caseId);
+            }
+        }
+        baselineOnly.sort(String::compareTo);
+        candidateOnly.sort(String::compareTo);
+
+        String baselineHash = textOrNull(baselineSummary.get("dataset_hash"));
+        String candidateHash = textOrNull(candidateSummary.get("dataset_hash"));
+        Boolean hashMatch = baselineHash != null && candidateHash != null
+                ? baselineHash.equals(candidateHash)
+                : null;
+        boolean comparable = baselineOnly.isEmpty()
+                && candidateOnly.isEmpty()
+                && changed.isEmpty()
+                && !Boolean.FALSE.equals(hashMatch);
+        int union = baselineByCase.size() + candidateOnly.size();
+
+        Map<String, Object> commonRates = new LinkedHashMap<>();
+        double baselineRate = common == 0 ? 0.0 : (double) commonBaselinePasses / common;
+        double candidateRate = common == 0 ? 0.0 : (double) commonCandidatePasses / common;
+        commonRates.put("case_count", common);
+        commonRates.put("baseline_hard_passes", commonBaselinePasses);
+        commonRates.put("candidate_hard_passes", commonCandidatePasses);
+        commonRates.put("baseline_hard_pass_rate", baselineRate);
+        commonRates.put("candidate_hard_pass_rate", candidateRate);
+        commonRates.put("hard_pass_rate_delta", candidateRate - baselineRate);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", comparable ? "match" : "mismatch");
+        result.put("comparable", comparable);
+        result.put("baseline_dataset_hash", baselineHash);
+        result.put("candidate_dataset_hash", candidateHash);
+        result.put("hash_match", hashMatch);
+        result.put("baseline_case_count", baselineByCase.size());
+        result.put("candidate_case_count", candidateByCase.size());
+        result.put("common_case_count", common);
+        result.put("case_overlap_rate", union == 0 ? 0.0 : (double) common / union);
+        result.put("baseline_only_count", baselineOnly.size());
+        result.put("candidate_only_count", candidateOnly.size());
+        result.put("baseline_only_case_ids", baselineOnly);
+        result.put("candidate_only_case_ids", candidateOnly);
+        result.put("changed_case_count", changed.size());
+        result.put("changed_cases", changed);
+        result.put("common_pass_rates", commonRates);
+        return result;
+    }
+
+    private static Object caseInput(Map<String, Object> result) {
+        Map<String, Object> evalCase = asMap(result.get("case"));
+        return evalCase.containsKey("payload") ? evalCase.get("payload") : evalCase.get("input");
+    }
+
+    private static Object caseExpected(Map<String, Object> result) {
+        return asMap(result.get("case")).get("expected");
+    }
+
+    private static boolean sameJson(Object left, Object right) {
+        return Json.canonical(left).equals(Json.canonical(right));
+    }
+
+    private static String textOrNull(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 
     private static String dataset(Map<String, Object> baseline, Map<String, Object> candidate) {
@@ -286,20 +406,30 @@ public final class CompareEngine {
         normalized.put("case_count", results.size());
         normalized.put("hard_failures", hardFailures);
         normalized.put("soft_warnings", softWarnings);
+        Object rawStatus = summary.get("status");
+        boolean recomputable = rawStatus == null
+                || "passed".equals(rawStatus)
+                || "failed".equals(rawStatus);
         normalized.put(
                 "status",
-                "budget_exhausted".equals(summary.get("status"))
-                        ? "budget_exhausted"
-                        : hardFailures == 0 ? "passed" : "failed");
+                recomputable ? (hardFailures == 0 ? "passed" : "failed") : rawStatus);
         return normalized;
     }
 
     private static boolean incomplete(Map<String, Object> summary) {
-        if ("budget_exhausted".equals(summary.get("status"))) {
+        String status = String.valueOf(summary.get("status"));
+        if ("budget_exhausted".equals(status) || "running".equals(status) || "cancelled".equals(status)) {
             return true;
         }
         Object skipped = summary.get("skipped_case_count");
-        return skipped instanceof Number number && number.intValue() > 0;
+        if (skipped instanceof Number number && number.intValue() > 0) {
+            return true;
+        }
+        Object requested = summary.get("requested_case_count");
+        Object completed = summary.get("case_count");
+        return requested instanceof Number expected
+                && completed instanceof Number actual
+                && actual.intValue() < expected.intValue();
     }
 
     private static Double number(Object value) {

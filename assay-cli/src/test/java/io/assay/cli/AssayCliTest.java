@@ -68,6 +68,7 @@ class AssayCliTest {
         List<String> lines = Files.readAllLines(dir.resolve("cases.jsonl"));
         assertEquals(3, lines.size());
         assertTrue(lines.get(0).contains("refund"), lines.get(0));
+        assertEquals("connectivity", Json.parseObject(lines.get(0)).get("scenario"));
     }
 
     @Test
@@ -281,7 +282,7 @@ class AssayCliTest {
                     throw new IllegalStateException("store unavailable");
                 });
 
-        assertEquals(1, QueueCommands.runWorker(failing, "worker", 1, 1, true));
+        assertEquals(1, QueueWorkerCommand.runWorker(failing, "worker", 1, 1, true));
     }
 
     @Test

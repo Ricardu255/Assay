@@ -73,6 +73,7 @@ public record CompareGate(
             "maximum_average_total_tokens",
             "maximum_average_cost_usd",
             "minimum_rule_pass_rates",
+            "dataset_consistency",
             "missing_metric");
 
     private static final Map<String, String> DEFAULT_SEVERITIES = Map.ofEntries(
@@ -86,6 +87,7 @@ public record CompareGate(
             Map.entry("maximum_average_total_tokens", "warning"),
             Map.entry("maximum_average_cost_usd", "warning"),
             Map.entry("minimum_rule_pass_rates", "block"),
+            Map.entry("dataset_consistency", "block"),
             Map.entry("missing_metric", "info"));
 
     public CompareGate {
@@ -216,10 +218,34 @@ public record CompareGate(
             Map<String, Object> estimatedEfficiency,
             boolean baselineIncomplete,
             boolean candidateIncomplete) {
+        return evaluate(
+                baselineMetrics,
+                candidateMetrics,
+                transitions,
+                estimatedEfficiency,
+                baselineIncomplete,
+                candidateIncomplete,
+                Map.of());
+    }
+
+    /**
+     * Evaluates the candidate and also checks that both runs used the same dataset.
+     *
+     * @param datasetCheck the report from {@link io.assay.release.CompareEngine}; empty skips the check
+     */
+    public GateOutcome evaluate(
+            Map<String, Object> baselineMetrics,
+            Map<String, Object> candidateMetrics,
+            Map<String, Object> transitions,
+            Map<String, Object> estimatedEfficiency,
+            boolean baselineIncomplete,
+            boolean candidateIncomplete,
+            Map<String, Object> datasetCheck) {
         List<GateViolation> violations = new ArrayList<>();
         Map<String, Object> estimated = estimatedEfficiency == null ? Map.of() : estimatedEfficiency;
 
         checkCompleteness(violations, baselineIncomplete, candidateIncomplete);
+        checkDataset(violations, datasetCheck);
         checkSamplesAndPassRate(violations, baselineMetrics, candidateMetrics);
         checkRegressions(violations, transitions);
         checkLatency(violations, candidateMetrics);
@@ -230,6 +256,37 @@ public record CompareGate(
         boolean warned = violations.stream().anyMatch(item -> "warning".equals(item.severity()));
         String status = blocked ? "BLOCK" : warned ? "WARNING" : "PASS";
         return new GateOutcome(status, violations);
+    }
+
+    private void checkDataset(List<GateViolation> violations, Map<String, Object> datasetCheck) {
+        if (datasetCheck == null || datasetCheck.isEmpty()
+                || Boolean.TRUE.equals(datasetCheck.get("comparable"))) {
+            return;
+        }
+        List<String> reasons = new ArrayList<>();
+        if (Boolean.FALSE.equals(datasetCheck.get("hash_match"))) {
+            reasons.add("dataset hashes differ");
+        }
+        int baselineOnly = intValue(datasetCheck.get("baseline_only_count"));
+        if (baselineOnly > 0) {
+            reasons.add(baselineOnly + " baseline-only case(s) missing from candidate");
+        }
+        int candidateOnly = intValue(datasetCheck.get("candidate_only_count"));
+        if (candidateOnly > 0) {
+            reasons.add(candidateOnly + " candidate-only case(s) missing from baseline");
+        }
+        int changed = intValue(datasetCheck.get("changed_case_count"));
+        if (changed > 0) {
+            reasons.add(changed + " case(s) changed input or expected answer");
+        }
+        if (reasons.isEmpty()) {
+            reasons.add("case sets differ");
+        }
+        violations.add(violation(
+                "dataset_consistency",
+                datasetCheck.get("status"),
+                "match",
+                "Baseline and candidate datasets are not comparable: " + String.join("; ", reasons) + "."));
     }
 
     private void checkCompleteness(

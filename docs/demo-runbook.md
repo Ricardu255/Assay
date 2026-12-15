@@ -1,6 +1,6 @@
 # Assay 演示 Runbook
 
-用于面试、项目答辩或录屏。完整流程约 3 分钟，不需要 API Key，也不会产生外部费用。
+用于演示、项目答辩或录屏。完整流程约 3 分钟，不需要 API Key，也不会产生外部费用。
 
 > 各页面的白话说明见 [dashboard-guide.md](dashboard-guide.md)。
 
@@ -101,7 +101,7 @@ java -jar app/target/assay.jar serve --output .assay/demo-runs --open-browser
 4. 切换到「版本对比」，点击 `demo-baseline -> demo-candidate`，展示门禁结论、指标对比、场景切片和首错
 5. 如果先跑过 `evolve`，再展示版本演化页的首错诊断与回退结论
 
-## 面试中的一句话
+## 一句话介绍
 
 > Assay 不重新调用 Agent，而是比较两次真实运行：先给出 `PASS / WARNING / BLOCK`，再按场景切片列出退化，最后把首错定位到具体模块、动作和字段。
 

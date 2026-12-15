@@ -3,6 +3,7 @@ package io.assay.web;
 import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
 import io.assay.model.SafePath;
+import io.assay.support.Hashes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -10,12 +11,9 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -267,13 +265,7 @@ public final class ArtifactCatalog {
         Path patch = report.resolveSibling("diff.patch");
         validateContainedFile(patch);
         String text = readText(patch, 8L * 1024 * 1024);
-        String digest;
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            digest = HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        String digest = Hashes.sha256(text);
         Object expected = audit.get("diff_sha256");
         if (expected != null && !digest.equalsIgnoreCase(String.valueOf(expected))) {
             throw new IllegalArgumentException("diff.patch SHA-256 does not match the audit report");

@@ -123,6 +123,65 @@ class CompareEngineTest {
     }
 
     @Test
+    void missingCandidateCaseIsReportedInsteadOfThrowing() {
+        Map<String, Object> baseline = summary(
+                "baseline",
+                List.of(
+                        result("baseline", "A", "routing", false, true, "SUPPORT"),
+                        result("baseline", "B", "refund", true, true, "SUPPORT")));
+        Map<String, Object> candidate = summary(
+                "candidate", List.of(result("candidate", "A", "routing", false, true, "SUPPORT")));
+
+        Map<String, Object> report =
+                CompareEngine.compare("baseline", "candidate", baseline, candidate, CompareGate.defaults());
+
+        Map<String, Object> transitions = asMap(report.get("transitions"));
+        assertEquals(0, transitions.get("regressed_count"));
+        assertEquals(1, transitions.get("missing_count"));
+        assertEquals("B", asMap(asList(transitions.get("missing")).get(0)).get("case_id"));
+        Map<String, Object> dataset = asMap(report.get("dataset_check"));
+        assertEquals("mismatch", dataset.get("status"));
+        assertEquals(1, dataset.get("baseline_only_count"));
+        assertEquals("BLOCK", asMap(report.get("gate")).get("status"));
+    }
+
+    @Test
+    void changedExpectedAnswerMakesDatasetsIncomparable() {
+        Map<String, Object> baselineResult = result("baseline", "A", "routing", false, true, "SUPPORT");
+        Map<String, Object> candidateResult = result("candidate", "A", "routing", false, true, "SUPPORT");
+        asMap(candidateResult.get("case")).put("expected", Map.of("route", "GENERAL"));
+        Map<String, Object> baseline = summary("baseline", List.of(baselineResult));
+        Map<String, Object> candidate = summary("candidate", List.of(candidateResult));
+
+        Map<String, Object> report =
+                CompareEngine.compare("baseline", "candidate", baseline, candidate, CompareGate.defaults());
+
+        Map<String, Object> dataset = asMap(report.get("dataset_check"));
+        assertEquals("mismatch", dataset.get("status"));
+        assertEquals(1, dataset.get("changed_case_count"));
+        assertEquals(true, asMap(asList(dataset.get("changed_cases")).get(0)).get("expected_changed"));
+        assertEquals("BLOCK", asMap(report.get("gate")).get("status"));
+    }
+
+    @Test
+    void subsetOfHardCasesCannotHideAsAnImprovement() {
+        Map<String, Object> baseline = summary(
+                "baseline",
+                List.of(
+                        result("baseline", "EASY", "routing", false, true, "SUPPORT"),
+                        result("baseline", "HARD", "refund", true, false, "GENERAL")));
+        Map<String, Object> candidate = summary(
+                "candidate", List.of(result("candidate", "EASY", "routing", false, true, "SUPPORT")));
+
+        Map<String, Object> report = CompareEngine.compare(
+                "baseline", "candidate", baseline, candidate, CompareGate.profile("strict"));
+
+        assertEquals(1.0, asMap(report.get("candidate")).get("hard_pass_rate"));
+        assertEquals("mismatch", asMap(report.get("dataset_check")).get("status"));
+        assertEquals("BLOCK", asMap(report.get("gate")).get("status"));
+    }
+
+    @Test
     void markdownIsAOneScreenReleaseReport() {
         Map<String, Object> baseline = summary(
                 "baseline", List.of(result("baseline", "A", "routing", false, true, "SUPPORT")));

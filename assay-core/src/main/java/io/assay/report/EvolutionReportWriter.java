@@ -292,14 +292,17 @@ final class EvolutionReportWriter {
         report.add("");
         report.add("## Case transitions");
         report.add("");
-        report.add("| Dataset | Cases | Regressed | Recovered | Persistent failures | Stable passes |");
-        report.add("|---|---:|---:|---:|---:|---:|");
+        report.add("| Dataset | Cases | Regressed | Recovered | Persistent failures |"
+                + " Missing | Added | Stable passes |");
+        report.add("|---|---:|---:|---:|---:|---:|---:|---:|");
         for (String role : roles) {
             Map<String, Object> transitions = asMap(asMap(comparisons.get(role)).get("case_transitions"));
             report.add("| " + role + " | " + intValue(transitions.get("case_count")) + " | "
                     + intValue(transitions.get("regressed_count")) + " | "
                     + intValue(transitions.get("recovered_count")) + " | "
                     + intValue(transitions.get("persistent_failure_count")) + " | "
+                    + intValue(transitions.get("missing_count")) + " | "
+                    + intValue(transitions.get("added_count")) + " | "
                     + intValue(transitions.get("stable_pass_count")) + " |");
             for (Object rawRegression : asList(transitions.get("regressed"))) {
                 Map<String, Object> row = new LinkedHashMap<>(asMap(rawRegression));

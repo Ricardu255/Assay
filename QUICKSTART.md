@@ -71,7 +71,7 @@ JSON field containing the answer:
 Expected keyword in the answer:
 ```
 
-然后自动生成配置和用例、运行评测、打开报告。想先看每个页面是做什么的，读 [docs/dashboard-guide.md](docs/dashboard-guide.md)。
+然后自动生成配置和用例、运行评测、打开报告。生成的三条用例会重复发送同一个请求，用来检查连通性和重复调用是否稳定；它们不是三个不同场景。接入真实任务前，请编辑 `.assay/quickstart/cases.jsonl`，把 `input` 和 `expected` 换成实际用例。想先看每个页面是做什么的，读 [docs/dashboard-guide.md](docs/dashboard-guide.md)。
 
 ## 想让报告看到工具步骤
 

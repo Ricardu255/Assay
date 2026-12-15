@@ -150,7 +150,9 @@ final class EvolutionPolicyEvaluator {
                 Map<String, Object> comparison = Values.asMap(comparisons.get(role));
                 Map<String, Object> transitions =
                         Values.asMap(comparison.get("case_transitions"));
-                int caseCount = EvolutionSupport.intValue(transitions.get("case_count"));
+                int caseCount = EvolutionSupport.intValue(
+                        transitions.getOrDefault(
+                                "compared_case_count", transitions.get("case_count")));
                 if (caseCount == 0) {
                     rollback.add(role + ": quality gate has no evaluated cases");
                     continue;

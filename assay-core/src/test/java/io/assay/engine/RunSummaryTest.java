@@ -17,7 +17,7 @@ class RunSummaryTest {
 
     @Test
     void metadataKeepsAStableKeyOrder() {
-        Map<String, Object> metadata = RunSummary.metadata(3, 2, 4, 4, 1, 30.5, true, "runner-a");
+        Map<String, Object> metadata = RunSummary.metadata(3, 2, 4, 4, 1, 30.5, 90.0, true, "runner-a");
 
         assertEquals(
                 List.of("case_count", "workers", "requested_workers", "max_in_flight", "retries",
@@ -29,7 +29,7 @@ class RunSummaryTest {
         assertEquals(4, metadata.get("max_in_flight"));
         assertEquals(1, metadata.get("retries"));
         assertEquals(30.5, metadata.get("timeout_seconds"));
-        assertEquals(30.5, metadata.get("timeout_budget_seconds"));
+        assertEquals(90.0, metadata.get("timeout_budget_seconds"));
         assertEquals(true, metadata.get("collect_few_shot"));
         assertEquals("runner-a", metadata.get("run_identity"));
     }

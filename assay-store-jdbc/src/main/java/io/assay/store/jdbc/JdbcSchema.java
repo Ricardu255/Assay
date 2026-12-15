@@ -74,24 +74,24 @@ final class JdbcSchema {
             // Lock rows written before holder-based takeover predate holder_id; add it without a reset.
             // Metadata checks keep the DDL valid on H2, PostgreSQL and MySQL (which rejects
             // ADD COLUMN IF NOT EXISTS).
-            ensureColumn(connection, statement, "holder_id", "varchar(64)");
+            ensureColumn(connection, statement, "assay_lock", "holder_id", "varchar(64)");
         } catch (SQLException error) {
             throw new IllegalStateException("cannot initialize JDBC store schema", error);
         }
     }
 
-    private static void ensureColumn(
-            Connection connection, Statement statement, String column, String definition)
+    /** Only pass table and column names from the schema definitions. */
+    static void ensureColumn(
+            Connection connection, Statement statement, String table, String column, String definition)
             throws SQLException {
-        if (hasColumn(connection, column)) {
-            return;
+        if (!hasColumn(connection, table, column)) {
+            statement.execute("alter table " + table + " add column " + column + " " + definition);
         }
-        statement.execute("alter table assay_lock add column " + column + " " + definition);
     }
 
-    private static boolean hasColumn(Connection connection, String column) throws SQLException {
+    private static boolean hasColumn(Connection connection, String table, String column) throws SQLException {
         try (Statement probe = connection.createStatement();
-                ResultSet rows = probe.executeQuery("select * from assay_lock where 1 = 0")) {
+                ResultSet rows = probe.executeQuery("select * from " + table + " where 1 = 0")) {
             ResultSetMetaData meta = rows.getMetaData();
             for (int index = 1; index <= meta.getColumnCount(); index++) {
                 if (column.equalsIgnoreCase(meta.getColumnName(index))) {

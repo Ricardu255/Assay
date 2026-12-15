@@ -2,12 +2,9 @@ package io.assay.engine;
 
 import io.assay.json.Json;
 import io.assay.model.EvalCase;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import io.assay.support.Hashes;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -36,8 +33,7 @@ final class RunIdentity {
             if (manifest.containsKey(caseId)) {
                 throw new IllegalArgumentException("evaluation suite contains duplicate case_id: " + caseId);
             }
-            byte[] canonical = Json.canonical(evalCase.toJson()).getBytes(StandardCharsets.UTF_8);
-            manifest.put(caseId, sha256Hex(canonical));
+            manifest.put(caseId, Hashes.sha256Upper(Json.canonical(evalCase.toJson())));
         }
         return manifest;
     }
@@ -48,22 +44,6 @@ final class RunIdentity {
         for (Map.Entry<String, String> entry : new TreeMap<>(caseManifest).entrySet()) {
             material.append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
         }
-        return sha256Hex(material.toString().getBytes(StandardCharsets.UTF_8));
+        return Hashes.sha256Upper(material.toString());
     }
-
-    static String sha256Hex(byte[] value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(value);
-            StringBuilder builder = new StringBuilder(hash.length * 2);
-            for (byte item : hash) {
-                builder.append(Character.forDigit((item >> 4) & 0xF, 16));
-                builder.append(Character.forDigit(item & 0xF, 16));
-            }
-            return builder.toString().toUpperCase(Locale.ROOT);
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is required but unavailable", error);
-        }
-    }
-
 }

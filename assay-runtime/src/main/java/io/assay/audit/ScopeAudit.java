@@ -3,12 +3,9 @@ package io.assay.audit;
 import io.assay.diff.DiffSnapshot;
 import io.assay.json.Json;
 import io.assay.selection.TestSelectionService.JsonReviewer;
+import io.assay.support.Hashes;
 import io.assay.support.TextLines;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -359,7 +356,7 @@ public final class ScopeAudit {
         result.put("acceptance_criteria", criteria);
         result.put("allowed_paths", allowed);
         result.put("forbidden_paths", forbidden);
-        result.put("diff_sha256", sha256Hex(snapshot.rawDiff()));
+        result.put("diff_sha256", Hashes.sha256(snapshot.rawDiff()));
         result.put("base_commit", snapshot.baseCommit());
         result.put("target_commit", snapshot.targetCommit());
         result.put("changed_files", new ArrayList<>(snapshot.files()));
@@ -570,15 +567,6 @@ public final class ScopeAudit {
 
     private static String truncate(String line) {
         return line.length() > 180 ? line.substring(0, 180) : line;
-    }
-
-    private static String sha256Hex(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 unavailable", error);
-        }
     }
 
     private record ChangedLine(int number, String text) {

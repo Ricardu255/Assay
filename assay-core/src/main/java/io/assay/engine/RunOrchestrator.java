@@ -168,6 +168,7 @@ final class RunOrchestrator {
                 adapterBreaker,
                 reviewerBreaker,
                 results);
+        summary.put("dataset_hash", metadata.get("dataset_hash"));
         notifier.runFinished(summary, System.nanoTime() - runStarted);
         return summary;
     }

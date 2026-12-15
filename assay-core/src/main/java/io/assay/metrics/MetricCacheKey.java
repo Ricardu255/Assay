@@ -2,11 +2,8 @@ package io.assay.metrics;
 
 import io.assay.json.Json;
 import io.assay.model.NormalizedTrace;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import io.assay.support.Hashes;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -40,12 +37,6 @@ public final class MetricCacheKey {
 
     /** SHA-256 hex digest of the material. */
     public static String sha256(String text) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is unavailable", error);
-        }
+        return Hashes.sha256(text);
     }
 }

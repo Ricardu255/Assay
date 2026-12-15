@@ -33,13 +33,23 @@ public final class CompareReport {
         List<String> lines = new ArrayList<>();
         lines.add("# Assay Version Comparison - " + label(baseline) + " -> " + label(candidate));
         lines.add("");
+        Map<String, Object> datasetCheck = asMap(report.get("dataset_check"));
         lines.add("- Dataset: `" + report.get("dataset") + "`");
+        if (!datasetCheck.isEmpty()) {
+            lines.add("- Dataset check: **" + datasetCheck.get("status")
+                    + "** (common " + integer(datasetCheck.get("common_case_count"))
+                    + ", baseline-only " + integer(datasetCheck.get("baseline_only_count"))
+                    + ", candidate-only " + integer(datasetCheck.get("candidate_only_count"))
+                    + ", changed " + integer(datasetCheck.get("changed_case_count")) + ")");
+        }
         lines.add("- Cases: " + integer(candidate.get("case_count")));
         lines.add("- Gate: **" + gate.get("status") + "**");
         lines.add("- Regressions: " + integer(transitions.get("regressed_count"))
                 + " (critical: " + criticalRegressions(transitions) + ")");
         lines.add("- Recovered: " + integer(transitions.get("recovered_count"))
-                + ", persistent failures: " + integer(transitions.get("persistent_failure_count")));
+                + ", persistent failures: " + integer(transitions.get("persistent_failure_count"))
+                + ", missing: " + integer(transitions.get("missing_count"))
+                + ", added: " + integer(transitions.get("added_count")));
         lines.add("");
 
         lines.add("## Metrics");
@@ -76,6 +86,38 @@ public final class CompareReport {
             }
         }
         lines.add("");
+
+        if (!datasetCheck.isEmpty() && !Boolean.TRUE.equals(datasetCheck.get("comparable"))) {
+            lines.add("## Dataset inconsistency");
+            lines.add("");
+            lines.add("The two runs do not cover the same cases; compare pass rates only on the shared case set.");
+            lines.add("");
+            appendIds(lines, "Baseline-only cases", datasetCheck.get("baseline_only_case_ids"));
+            appendIds(lines, "Candidate-only cases", datasetCheck.get("candidate_only_case_ids"));
+            List<Object> changedCases = asList(datasetCheck.get("changed_cases"));
+            if (!changedCases.isEmpty()) {
+                List<String> changes = new ArrayList<>();
+                for (Object raw : changedCases) {
+                    Map<String, Object> row = asMap(raw);
+                    List<String> fields = new ArrayList<>();
+                    if (Boolean.TRUE.equals(row.get("input_changed"))) {
+                        fields.add("input");
+                    }
+                    if (Boolean.TRUE.equals(row.get("expected_changed"))) {
+                        fields.add("expected");
+                    }
+                    changes.add("`" + row.get("case_id") + "` (" + String.join(", ", fields) + ")");
+                }
+                lines.add("- Changed cases: " + String.join(", ", changes));
+            }
+            Map<String, Object> common = asMap(datasetCheck.get("common_pass_rates"));
+            if (integer(common.get("case_count")) > 0) {
+                lines.add("- Shared case pass rate: " + percent(common.get("baseline_hard_pass_rate"))
+                        + " -> " + percent(common.get("candidate_hard_pass_rate"))
+                        + " (" + signedPercent(common.get("hard_pass_rate_delta")) + ")");
+            }
+            lines.add("");
+        }
 
         Map<String, Object> scenarios = asMap(report.get("scenarios"));
         if (!scenarios.isEmpty()) {
@@ -251,6 +293,18 @@ public final class CompareReport {
             names.add(check.get("layer") + "/" + check.get("name"));
         }
         return String.join("; ", names);
+    }
+
+    private static void appendIds(List<String> lines, String label, Object value) {
+        List<Object> ids = asList(value);
+        if (ids.isEmpty()) {
+            return;
+        }
+        List<String> names = new ArrayList<>(ids.size());
+        for (Object id : ids) {
+            names.add("`" + id + "`");
+        }
+        lines.add("- " + label + ": " + String.join(", ", names));
     }
 
     private static String renderActual(Object rule, Object value) {

@@ -354,33 +354,7 @@ public final class ResultStore implements Results {
                     }
                 }
             }
-            Map<String, Map<String, Object>> latest = new LinkedHashMap<>();
-            for (Map<String, Object> review : reviews) {
-                latest.put(review.get("run_id") + "\0" + review.get("case_id"), review);
-            }
-            List<Map<String, Object>> selected = new ArrayList<>();
-            for (Map<String, Object> review : latest.values()) {
-                if (decision == null || Objects.equals(review.get("decision"), decision)) {
-                    selected.add(review);
-                }
-            }
-            selected.sort(
-                    Comparator.comparing((Map<String, Object> review) -> String.valueOf(review.get("reviewed_at")))
-                            .thenComparing(review -> String.valueOf(review.get("case_id"))));
-
-            List<Map<String, Object>> results = new ArrayList<>();
-            for (Map<String, Object> review : selected) {
-                String runId = String.valueOf(review.get("run_id"));
-                Map<String, Object> record = loadCases(runId).get(String.valueOf(review.get("case_id")));
-                if (record == null) {
-                    continue;
-                }
-                Map<String, Object> copy = new LinkedHashMap<>(record);
-                copy.put("human_decision", review.get("decision"));
-                copy.put("human_final_conclusion", review.get("final_conclusion"));
-                results.add(copy);
-            }
-            return results;
+            return Results.joinReviews(reviews, decision, (runId, caseId) -> loadCases(runId).get(caseId));
         }
     }
 

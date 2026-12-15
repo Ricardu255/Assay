@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 class CommandLineTest {
 
@@ -51,6 +52,21 @@ class CommandLineTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> spec.option("verbose", CommandLine.Kind.FLAG, "true"));
+    }
+
+    @Test
+    void usageSeparatesExperimentalCommandsFromTheCoreFlow() {
+        CommandLine.Spec core = new CommandLine.Spec("run", "run a suite");
+        CommandLine.Spec advanced = new CommandLine.Spec("prune", "delete old runs");
+        CommandLine.Spec experimental = new CommandLine.Spec("evolve-auto", "experimental auto evolution");
+
+        String usage = CommandLine.usage(
+                "assay", List.of(core), List.of(advanced), List.of(experimental));
+
+        assertTrue(usage.contains("commands:\n  run  run a suite"), usage);
+        assertTrue(usage.contains("advanced commands:\n  prune  delete old runs"), usage);
+        assertTrue(usage.contains("experimental commands (optional; not part of the core flow):\n"
+                + "  evolve-auto  experimental auto evolution"), usage);
     }
 
     @Test

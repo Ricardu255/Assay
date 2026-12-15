@@ -19,6 +19,7 @@ set "ASSAY_JAVA_OPTS=-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.enco
 rem Match the JVM's UTF-8 output with a UTF-8 console code page.
 chcp 65001 >nul
 set "ASSAY_JAR=assay.jar"
+if not exist "%ASSAY_JAR%" if exist "app\target\assay.jar" set "ASSAY_JAR=app\target\assay.jar"
 if not exist "%ASSAY_JAR%" (
   where mvn >nul 2>nul
   if errorlevel 1 (

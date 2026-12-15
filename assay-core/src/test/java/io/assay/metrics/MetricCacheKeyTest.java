@@ -15,6 +15,12 @@ import java.util.Map;
 class MetricCacheKeyTest {
 
     @Test
+    void preservesLowercaseCacheKeys() {
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                MetricCacheKey.sha256("abc"));
+    }
+
+    @Test
     void isStableForTheSameCaseTraceAndConfiguration() {
         MetricContext context = context(trace("lookup"));
         Metric metric = new ToolPermissionMetric();

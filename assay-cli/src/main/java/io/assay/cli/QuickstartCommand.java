@@ -71,16 +71,20 @@ final class QuickstartCommand {
         }
         AtomicFiles.writeText(config, Json.write(http, 2) + "\n");
         List<String> lines = new ArrayList<>();
+        // Three identical probes check connectivity and repeat consistency; they are not three
+        // distinct scenarios. The scenario label makes that explicit so users edit cases.jsonl next.
         for (int index = 1; index <= 3; index++) {
             Map<String, Object> evalCase = new LinkedHashMap<>();
             evalCase.put("id", "Q-" + index);
+            evalCase.put("scenario", "connectivity");
             evalCase.put("input", request);
             evalCase.put("expected", Map.of("keyword", keyword));
             lines.add(Json.write(evalCase));
         }
         AtomicFiles.writeText(cases, String.join("\n", lines) + "\n");
         System.out.println("Created " + config.toAbsolutePath());
-        System.out.println("Created " + cases.toAbsolutePath());
+        System.out.println("Created " + cases.toAbsolutePath()
+                + " (3 repeated connectivity probes; edit it to add distinct scenarios)");
         if (args.flag("generate-only")) {
             System.out.println("Next: java -jar app/target/assay.jar run --adapter " + config
                     + " --suite quickstart --cases " + cases);

@@ -8,6 +8,23 @@
 
 零运行时依赖：核心只用 JDK，构建只需 Maven。
 
+## 功能定位
+
+默认主流程只需要围绕「接入 Agent → 批量评测 → Trace 诊断 → 版本对比 → 发布门禁 → 报告与人工审核」使用 Assay：
+
+- **核心能力**：HTTP / JSONL / 轨迹文件 / Java / AgentScope 接入，规则与指标评测，Trace 标准化与离线回放，版本对比与首个分歧定位，`PASS / WARNING / BLOCK` 门禁，报告、人工审核与 CI 接入。
+- **可选部署**：JDBC 存储、多 Worker 任务队列、Spring Boot Server、Dashboard 扩展页面；轻量模式只需要单个 JAR 与文件存储。
+
+以下能力保留实现与测试，但定位为**可选扩展或实验性功能**，首次上手和默认主流程不依赖它们：
+
+| 能力 | 命令 / 模块 | 定位 |
+|---|---|---|
+| 代码范围审计 | `audit-scope` | 实验性 / 可选扩展，独立于核心评测与门禁流程 |
+| Git 智能选测 | `select-tests` | 实验性 / 可选扩展，具体策略适合由接入方配置 |
+| 自动版本演化 | `evolve-auto` | 实验性；`evolve` 仍可用于人工候选的正式验证 |
+| 合成用例 | `synth` | 实验性 / 可选工具包，适合 Improvement 数据建设 |
+| 对抗样本 | `attack` | 实验性 / 可选工具包，与 `synth` 统一作为数据生成能力 |
+
 
 ## 快速开始
 
@@ -119,12 +136,12 @@ powershell -ExecutionPolicy Bypass -File scripts/package-dist.ps1
 
 ```text
 assay-core/                            # 领域模型、规则、指标、评测引擎、演化、报告、存储接口
-assay-synth/                           # 从文档/轨迹合成用例、生成对抗用例（质量门、去重、来源标记）
+assay-synth/                           # 可选扩展：从文档/轨迹合成用例、生成对抗用例（质量门、去重、来源标记）
 assay-store-file/                      # 文件存储 ResultStore
 assay-store-jdbc/                      # JDBC 存储 JdbcResultStore
 assay-bootstrap/                       # 组合层：按路径/JDBC URL 打开 store，供 CLI/Server 使用
 assay-dashboard/                       # 只读 Dashboard 与静态资源
-assay-runtime/                         # 审计、diff、trace、process、workspace 等运行服务（只依赖 core 接口）
+assay-runtime/                         # runtime 服务：trace、process、workspace（含可选审计/选测/自动演化能力，只依赖 core 接口）
 assay-agentscope/                      # AgentScope 2.0 typed event 到 NormalizedTrace 的适配
 assay-examples/                        # 示例适配器（不参与评测核心）
 assay-cli/                             # 命令行接口与命令分发
@@ -137,7 +154,7 @@ extensions/assay-tracing-otel/         # 可选 OpenTelemetry span
 
 根目录是 Maven reactor，`mvn -q test` 会一次构建全部模块。`app` 通过 shade 把 core、synth、runtime、bootstrap、examples、两个 store、dashboard 和 cli 打成可执行的 `app/target/assay.jar`；只构建某个扩展时用 `mvn -q -pl :assay-spring-boot-starter -am test`。`app` 通过 enforcer 禁止引入 Spring/Micrometer/OTel，集成能力留在扩展模块。
 
-范围审计页面可加载报告旁的 `diff.patch`，切换统一或分屏视图，并从发现定位到修改前或修改后的行。服务读取补丁时会核对报告的 `diff_sha256`，不一致则拒绝展示；导入 JSON 后也可选择本地补丁进行同样的检查。补丁查看上限为 8 MiB，页面最多展示 5,000 行、200 个文件。
+可选扩展页面（版本演化、自动演化、范围审计、发布验证）收在 Dashboard 的「更多」入口中，不属于默认主流程。范围审计页面可加载报告旁的 `diff.patch`，切换统一或分屏视图，并从发现定位到修改前或修改后的行。服务读取补丁时会核对报告的 `diff_sha256`，不一致则拒绝展示；导入 JSON 后也可选择本地补丁进行同样的检查。补丁查看上限为 8 MiB，页面最多展示 5,000 行、200 个文件。
 
 宽屏下可以拖动用例与 Trace 之间的分隔条；左右键调节宽度，双击或 Enter 恢复平分，拖动中按 Escape 撤销。分栏宽度与折叠状态保存在当前浏览器。窄面板自动上下排列。用例列表支持上下键、Home / End、PageUp / PageDown，详情标签支持左右键。目录中的报告、嵌套报告、用例和筛选条件保存在页面地址中，可刷新恢复或复制链接；临时导入的 JSON 仍仅保留在当前页面。
 
@@ -379,17 +396,19 @@ java -jar app/target/assay.jar run \
 
 ## 命令行
 
+日常主流程围绕 `demo`、`quickstart`、`run`、`compare`、`serve`、`review` 这几个核心命令；其余命令属于高级运维或可选扩展，`--help` 会把实验性能力单独分组。
+
 | 命令 | 用途 |
 |---|---|
 | `demo` | 跑内置 EchoAdapter 示例、启动带队列的 Dashboard 并打开浏览器（最快上手） |
 | `run` | 评测一个外部提供的测试集 |
 | `release` | 依次执行 regression、smoke、可选 full，任一阶段硬门禁失败即停止 |
-| `synth` | 从文档或轨迹合成用例，带质量门、去重与来源标记 |
-| `attack` | 从已有用例生成对抗变体，带攻击分类、严重级别与安全行为 |
-| `select-tests` | 根据当前 Git Diff 推荐该跑哪套测试 |
-| `audit-scope` | 按需求与验收标准审计一次改动是否越界 |
+| `synth` | 实验性 / 可选：从文档或轨迹合成用例，带质量门、去重与来源标记 |
+| `attack` | 实验性 / 可选：从已有用例生成对抗变体，带攻击分类、严重级别与安全行为 |
+| `select-tests` | 实验性 / 可选扩展：根据当前 Git Diff 推荐该跑哪套测试 |
+| `audit-scope` | 实验性 / 可选扩展：按需求与验收标准审计一次改动是否越界 |
 | `evolve` | 对比基线与候选版本，给出 accept / reject / rollback |
-| `evolve-auto` | 在沙箱内自动诊断、生成候选、评测、迭代 |
+| `evolve-auto` | 实验性：在沙箱内自动诊断、生成候选、评测、迭代 |
 | `review` | 保存人工最终结论 |
 | `calibrate` | 用人工结论计算评估器的一致率、精确率与召回率 |
 | `export` | 导出已确认的 regression 或 few-shot 候选 |
@@ -454,7 +473,7 @@ java -jar app/target/assay.jar run \
 - 没有工具调用的 case，`tool_permission` 记为 `skip`，不进入通过率，也不会被当成满分；
 - `loop_detection` 是纯确定性指标：重复工具调用（3 次扣分、6 次归零）、相邻模型输出高度相似、`A,B,A,B` 形式的重复序列，三信号加权；trace 里没有可用证据时记为 `skip`。
 
-### 合成用例（可选）
+### 合成用例（实验性 / 可选）
 
 `synth` 从 Markdown/文本或已存轨迹生成评测用例，输出仍是标准 case JSONL：
 
@@ -473,7 +492,7 @@ ASSAY_MODEL=gpt-4o-mini java -jar app/target/assay.jar synth \
 - `--max-cases`、`--max-calls`、`--max-tokens` 是硬上限，达到后返回 `budget_exhausted`；
 - `--base-url` + `--model` 可临时指向本地或网关的 OpenAI-compatible 端点（API key 仍读 `ASSAY_API_KEY`），不设置时使用 `ASSAY_MODEL` 环境配置。
 
-### 对抗用例（可选）
+### 对抗用例（实验性 / 可选）
 
 `attack` 把已有用例改写成安全评测输入，输出仍是标准 case JSONL：
 
@@ -562,7 +581,7 @@ java -jar app/target/assay.jar prune \
 所有子命令都有可直接运行的示例：
 
 ```bash
-# 测试集选择（只跑确定性规则，不调用模型）
+# 测试集选择（实验性 / 可选扩展；只跑确定性规则，不调用模型）
 java -jar app/target/assay.jar select-tests --repository path/to/project
 
 # 演化对比
@@ -575,7 +594,7 @@ java -jar app/target/assay.jar evolve \
   --regression examples/evolution.regression.jsonl \
   --holdout examples/evolution.holdout.jsonl
 
-# 自动演化（确定性生成候选，不调用模型）
+# 自动演化（实验性；核心流程不依赖，确定性生成候选，不调用模型）
 java -jar app/target/assay.jar evolve-auto \
   --auto-adapter io.assay.examples.IntentRouterAutoEvolution \
   --policy examples/evolution.policy.json \
@@ -770,7 +789,7 @@ mvn -q -pl :assay-spring-boot-starter -am test
 
 可选的 [OpenTelemetry 扩展](extensions/assay-tracing-otel/README.md) 提供 `assay.run` / `assay.case` / `assay.batch` span，以及 `assay.adapter` / `assay.rules` / `assay.llm` / `assay.store` stage 子 span：adapter/rules/llm 挂 case，store 和 batch 挂 run；run 失败时会记录错误并关闭 span，不会留下悬挂 span。
 
-## 测试集选择
+## 测试集选择（实验性 / 可选扩展）
 
 `select-tests` 通过确定性规则、AI 和人工三层判断当前改动该跑哪套测试。规则提供安全底线，AI 阅读改动判断真实影响范围，人工只复核低置信度、规则与 AI 冲突以及高风险变更。AI 不能把规则要求的测试强度降级。
 
@@ -780,7 +799,7 @@ mvn -q -pl :assay-spring-boot-starter -am test
 
 本地模型（回环地址、私有 IP 或 `.local`）默认接收完整 diff；第三方 API 强制只接收脱敏摘要，摘要只含文件数量、扩展名、改动行数、文件类别和通用影响信号，不含源码、文件路径、URL 或具体值。
 
-## 范围审计
+## 范围审计（实验性 / 可选扩展）
 
 `audit-scope` 根据任务需求、验收标准和两个 commit 之间的 Git Diff，结合确定性检查、可选语义分析和相关测试，筛出值得人工关注的改动并整理可追溯证据。它辅助人工审查，不自动批准、合并或发布。
 
@@ -885,7 +904,7 @@ java -jar app/target/assay.jar evolve \
 
 该候选会返回 `rollback`，`evolution_report.md` 会指出 `EVOLVE-HOLDOUT-001` 的第 2 步 `IntentRouter/route` 字段从 `SUPPORT` 变为 `GENERAL`；Dashboard 的版本演化页也会展示同样的证据。用例在 `metadata` 中设置 `"critical": true` 后，回归清单会单独标记关键用例。
 
-### 文本型自动演化
+### 文本型自动演化（实验性）
 
 自动演化适配器实现 `AutoEvolutionAdapterFactory`，提供基线文本产物、诊断器、候选生成器和"按产物构建运行适配器"的函数。
 

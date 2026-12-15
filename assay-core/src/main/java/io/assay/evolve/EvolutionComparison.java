@@ -28,15 +28,28 @@ public final class EvolutionComparison {
         List<Map<String, Object>> regressed = new ArrayList<>();
         List<Map<String, Object>> recovered = new ArrayList<>();
         List<Map<String, Object>> persistent = new ArrayList<>();
+        List<Map<String, Object>> missing = new ArrayList<>();
+        List<Map<String, Object>> added = new ArrayList<>();
         int stablePasses = 0;
 
         for (EvalCase evalCase : cases) {
             Map<String, Object> baselineResult = baselineByCase.get(evalCase.caseId());
             Map<String, Object> candidateResult = candidateByCase.get(evalCase.caseId());
-            boolean baselinePass = Boolean.TRUE.equals(
-                    baselineResult == null ? null : baselineResult.get("hard_pass"));
-            boolean candidatePass = Boolean.TRUE.equals(
-                    candidateResult == null ? null : candidateResult.get("hard_pass"));
+            if (baselineResult == null && candidateResult == null) {
+                continue;
+            }
+            if (candidateResult == null) {
+                // The candidate has no result for this case. Calling that a regression would invent a
+                // failure that was never observed and would dereference a missing result in diagnosis.
+                missing.add(caseIdentity(evalCase));
+                continue;
+            }
+            if (baselineResult == null) {
+                added.add(caseIdentity(evalCase));
+                continue;
+            }
+            boolean baselinePass = Boolean.TRUE.equals(baselineResult.get("hard_pass"));
+            boolean candidatePass = Boolean.TRUE.equals(candidateResult.get("hard_pass"));
             if (baselinePass && candidatePass) {
                 stablePasses++;
             } else if (!baselinePass && !candidatePass) {
@@ -48,15 +61,21 @@ public final class EvolutionComparison {
             }
         }
 
+        int compared = stablePasses + regressed.size() + recovered.size() + persistent.size();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("case_count", cases.size());
+        result.put("compared_case_count", compared);
         result.put("stable_pass_count", stablePasses);
         result.put("regressed_count", regressed.size());
         result.put("recovered_count", recovered.size());
         result.put("persistent_failure_count", persistent.size());
+        result.put("missing_count", missing.size());
+        result.put("added_count", added.size());
         result.put("regressed", regressed);
         result.put("recovered", recovered);
         result.put("persistent_failures", persistent);
+        result.put("missing", missing);
+        result.put("added", added);
         return result;
     }
 
@@ -97,6 +116,9 @@ public final class EvolutionComparison {
 
     private static List<Map<String, Object>> failedChecks(Map<String, Object> result) {
         List<Map<String, Object>> failed = new ArrayList<>();
+        if (result == null) {
+            return failed;
+        }
         for (Object rawCheck : Values.asList(result.get("checks"))) {
             Map<String, Object> check = Values.asMap(rawCheck);
             if (!Boolean.TRUE.equals(check.get("passed"))) {

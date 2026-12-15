@@ -16,19 +16,16 @@ import io.assay.model.TextFileOperation;
 import io.assay.model.Values;
 import io.assay.store.Results;
 import io.assay.support.ExclusiveFileLock;
+import io.assay.support.Hashes;
 import io.assay.support.Ids;
 import io.assay.support.Names;
 import io.assay.workspace.TextArtifactWorkspace;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -167,7 +164,7 @@ public final class AutoEvolutionLoop {
             roleManifest.put("case_count", cases.size());
             roleManifest.put(
                     "sha256",
-                    sha256Hex(Json.canonical(canonicalCases).getBytes(StandardCharsets.UTF_8)));
+                    Hashes.sha256Upper(Json.canonical(canonicalCases)));
             roleManifest.putAll(identity);
             manifest.put(entry.getKey(), roleManifest);
         }
@@ -176,21 +173,7 @@ public final class AutoEvolutionLoop {
 
     /** Hashes an artifact so a resume can tell that the sandbox content changed. */
     static String artifactSha256(Path path) {
-        return sha256Hex(Json.canonical(TextArtifactWorkspace.readArtifact(path)).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String sha256Hex(byte[] value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            StringBuilder builder = new StringBuilder();
-            for (byte item : digest.digest(value)) {
-                builder.append(Character.forDigit((item >> 4) & 0xF, 16));
-                builder.append(Character.forDigit(item & 0xF, 16));
-            }
-            return builder.toString().toUpperCase(Locale.ROOT);
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is required but unavailable", error);
-        }
+        return Hashes.sha256Upper(Json.canonical(TextArtifactWorkspace.readArtifact(path)));
     }
 
     private static final class TimeBudgetExhausted extends RuntimeException {

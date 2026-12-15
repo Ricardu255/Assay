@@ -29,7 +29,9 @@ import io.assay.store.file.FileMetricCache;
 import io.assay.support.AtomicFiles;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +74,7 @@ public final class AssayCli {
                                     .option("port", CommandLine.Kind.INTEGER, "8080"))
                             .flag("worker")
                             .flag("open-browser"),
-                    QueueCommands::serve),
+                    QueueServeCommand::serve),
             new Command(
                     new CommandLine.Spec("quickstart", "create and run a first HTTP evaluation")
                             .option("endpoint", CommandLine.Kind.STRING, null)
@@ -85,7 +87,7 @@ public final class AssayCli {
                             .option("timeout", CommandLine.Kind.DECIMAL, "30")
                             .flag("generate-only")
                             .flag("no-serve"),
-                    AssayCli::quickstart),
+                    QuickstartCommand::run),
             new Command(
                     runtime(new CommandLine.Spec("submit", "queue an evaluation run"))
                             .required("adapter", CommandLine.Kind.STRING)
@@ -95,28 +97,28 @@ public final class AssayCli {
                             .option("run-id", CommandLine.Kind.STRING, null)
                             .option("idempotency-key", CommandLine.Kind.STRING, null)
                             .option("max-attempts", CommandLine.Kind.INTEGER, "3"),
-                    QueueCommands::submit),
+                    QueueSubmitCommand::submit),
             new Command(
                     queueOptions(new CommandLine.Spec("worker", "execute queued evaluation jobs"))
                             .flag("once"),
-                    QueueCommands::worker),
+                    QueueWorkerCommand::worker),
             new Command(
                     new CommandLine.Spec("jobs", "list queued evaluation jobs")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
                             .option("limit", CommandLine.Kind.INTEGER, "20"),
-                    QueueCommands::jobs),
+                    QueueAdminCommands::jobs),
             new Command(
                     new CommandLine.Spec("cancel", "cancel a queued or running job")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
                             .required("job-id", CommandLine.Kind.STRING),
-                    QueueCommands::cancelJob),
+                    QueueAdminCommands::cancelJob),
             new Command(
                     new CommandLine.Spec("replay", "replay a failed evaluation job")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
                             .required("job-id", CommandLine.Kind.STRING)
                             .option("max-attempts", CommandLine.Kind.INTEGER, "3")
                             .option("max-replays", CommandLine.Kind.INTEGER, "3"),
-                    QueueCommands::replayJob),
+                    QueueAdminCommands::replayJob),
             new Command(
                     new CommandLine.Spec("prune", "delete old runs and terminal job records")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
@@ -125,11 +127,11 @@ public final class AssayCli {
                             .option("keep-runs", CommandLine.Kind.INTEGER, "100")
                             .option("keep-jobs", CommandLine.Kind.INTEGER, "500")
                             .flag("dry-run"),
-                    QueueCommands::prune),
+                    QueueAdminCommands::prune),
             new Command(
                     new CommandLine.Spec("reindex-jobs", "rebuild the file job run_id index")
                             .option("store", CommandLine.Kind.STRING, ".assay/store"),
-                    QueueCommands::reindexJobs),
+                    QueueAdminCommands::reindexJobs),
             new Command(
                     runtime(new CommandLine.Spec("run", "run one externally supplied suite"))
                             .option("display", CommandLine.Kind.STRING, "none", "none", "failing", "passing", "all")
@@ -209,7 +211,7 @@ public final class AssayCli {
                             .option("workers", CommandLine.Kind.INTEGER, "1")
                             .option("retries", CommandLine.Kind.INTEGER, "0")
                             .option("timeout", CommandLine.Kind.DECIMAL, "30"),
-                    AssayCli::auditScope),
+                    AuditScopeCommand::run),
             new Command(
                     runtime(new CommandLine.Spec(
                                     "release",
@@ -317,19 +319,19 @@ public final class AssayCli {
     /** Runs the CLI and returns the process exit code; exposed for tests. */
     public static int run(String[] argv) {
         if (argv.length == 0) {
-            System.err.print(CommandLine.usage(PROGRAM, specs()));
+            System.err.print(usage());
             return 2;
         }
         String command = argv[0];
         if ("-h".equals(command) || "--help".equals(command)) {
-            System.out.print(CommandLine.usage(PROGRAM, specs()));
+            System.out.print(usage());
             return 0;
         }
         String[] rest = Arrays.copyOfRange(argv, 1, argv.length);
         try {
             Command selected = select(command);
             if (selected == null) {
-                System.err.print(CommandLine.usage(PROGRAM, specs()));
+                System.err.print(usage());
                 System.err.println(PROGRAM + ": error: unknown command: " + command);
                 return 2;
             }
@@ -337,7 +339,7 @@ public final class AssayCli {
             return selected.handler().handle(args);
         } catch (CommandLine.UsageException error) {
             if (error.showUsage()) {
-                System.err.print(CommandLine.usage(PROGRAM, specs()));
+                System.err.print(usage());
             }
             System.err.println(PROGRAM + ": error: " + error.getMessage());
             return error.exitCode();
@@ -347,8 +349,36 @@ public final class AssayCli {
         }
     }
 
+    private static final List<String> PRIMARY_COMMANDS =
+            List.of("demo", "quickstart", "run", "compare", "serve", "review");
+
+    private static final List<String> EXPERIMENTAL_COMMANDS =
+            List.of("synth", "attack", "select-tests", "audit-scope", "evolve-auto");
+
     private static List<CommandLine.Spec> specs() {
         return COMMANDS.stream().map(Command::spec).toList();
+    }
+
+    /**
+     * The default help keeps the first-run workflow visible; operational commands are advanced and
+     * optional feature experiments are marked as experimental.
+     */
+    private static String usage() {
+        List<CommandLine.Spec> primary = new ArrayList<>();
+        List<CommandLine.Spec> advanced = new ArrayList<>();
+        List<CommandLine.Spec> experimental = new ArrayList<>();
+        for (CommandLine.Spec spec : specs()) {
+            if (PRIMARY_COMMANDS.contains(spec.name())) {
+                primary.add(spec);
+            } else if (EXPERIMENTAL_COMMANDS.contains(spec.name())) {
+                experimental.add(spec);
+            } else {
+                advanced.add(spec);
+            }
+        }
+        primary.sort(Comparator.comparingInt(spec -> PRIMARY_COMMANDS.indexOf(spec.name())));
+        experimental.sort(Comparator.comparingInt(spec -> EXPERIMENTAL_COMMANDS.indexOf(spec.name())));
+        return CommandLine.usage(PROGRAM, primary, advanced, experimental);
     }
 
     private static Command select(String name) {
@@ -424,7 +454,7 @@ public final class AssayCli {
                 args.decimalOrNull("max-cost-usd"),
                 args.integer("reserve-output-tokens"),
                 args.decimal("reserve-cost-usd"));
-        RetryPolicy retryPolicy = QueueCommands.retryPolicy(args);
+        RetryPolicy retryPolicy = QueueSupport.retryPolicy(args);
         CircuitBreaker adapterBreaker = breaker(args);
         LlmReviewer reviewer = reviewer(args.flag("use-llm"));
         CircuitBreaker reviewerBreaker = reviewer == null ? CircuitBreaker.disabled() : breaker(args);
@@ -526,16 +556,6 @@ public final class AssayCli {
         if (parent != null) {
             AtomicFiles.createDirectories(parent);
         }
-    }
-
-    private static int auditScope(CommandLine.Namespace args) {
-        return AuditScopeCommand.run(args);
-    }
-
-
-
-    private static int quickstart(CommandLine.Namespace args) {
-        return QuickstartCommand.run(args);
     }
 
     private static void printSummary(Map<String, Object> summary) {

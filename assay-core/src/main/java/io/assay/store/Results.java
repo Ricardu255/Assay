@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiFunction;
 
 /**
  * The persistence surface the evaluation, evolution, and CLI layers depend on.
@@ -71,6 +72,36 @@ public interface Results extends AutoCloseable {
 
     /** Joins reviews with their case results; a {@code null} decision returns every decision. */
     List<Map<String, Object>> listReviewedResults(String decision);
+
+    /** Reviews arrive in write order. Filter after deduplication so a superseded decision stays hidden. */
+    static List<Map<String, Object>> joinReviews(
+            List<Map<String, Object>> reviews,
+            String decision,
+            BiFunction<String, String, Map<String, Object>> findCase) {
+        /** The same case can be reviewed independently in different runs. */
+        record Key(String runId, String caseId) {}
+        Map<Key, Map<String, Object>> latest = new LinkedHashMap<>();
+        for (Map<String, Object> review : reviews) {
+            latest.put(new Key(String.valueOf(review.get("run_id")), String.valueOf(review.get("case_id"))), review);
+        }
+        List<Map<String, Object>> selected = latest.values().stream()
+                .filter(review -> decision == null || decision.equals(review.get("decision")))
+                .sorted(Comparator.comparing((Map<String, Object> review) -> String.valueOf(review.get("reviewed_at")))
+                        .thenComparing(review -> String.valueOf(review.get("case_id"))))
+                .toList();
+        List<Map<String, Object>> results = new ArrayList<>();
+        for (Map<String, Object> review : selected) {
+            Map<String, Object> result = findCase.apply(
+                    String.valueOf(review.get("run_id")), String.valueOf(review.get("case_id")));
+            if (result != null) {
+                Map<String, Object> copy = new LinkedHashMap<>(result);
+                copy.put("human_decision", review.get("decision"));
+                copy.put("human_final_conclusion", review.get("final_conclusion"));
+                results.add(copy);
+            }
+        }
+        return results;
+    }
 
     void saveEvolution(String experimentId, String candidateId, String decision, Map<String, Object> result);
 

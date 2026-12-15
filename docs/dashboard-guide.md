@@ -24,7 +24,7 @@ Windows 也可以双击 `assay.cmd`，macOS / Linux 运行 `sh ./assay`。
 
 ## 界面结构（2026-11 改版）
 
-- 主导航只保留四个常用入口：**总览 / 开始评测 / 运行记录 / 版本对比**；任务队列、版本演化、自动演化、范围审计、发布验证收进「更多」。
+- 主导航只保留四个常用入口：**总览 / 开始评测 / 运行记录 / 版本对比**；任务队列、版本演化、自动演化、范围审计、发布验证收进「更多」。其中自动演化与范围审计属于实验性/可选扩展，默认主流程不依赖。
 - **总览**新增运行状态环形图、测试集健康柱状图和 7 天通过率折线图，先看整体再点进记录。
 - **运行记录**默认打开「概览」页签：结论卡 + 用例状态环形图 + 规则/场景通过率柱状图 + 失败原因 + 需要优先处理的用例。
 - **版本对比**新增门禁结论卡、用例状态迁移堆叠图和场景通过率对比分组柱状图。
@@ -126,7 +126,7 @@ java -jar app/target/assay.jar compare \
   --store .assay/store --output .assay/runs/compare-demo
 ```
 
-## 6. 版本演化
+## 6. 版本演化（可选）
 
 **一句话：给一个“候选版本”做更严格的三组考试。**
 
@@ -152,7 +152,7 @@ java -jar app/target/assay.jar evolve \
   --store .assay/store --output .assay/runs --experiment-id demo-evolution
 ```
 
-## 7. 自动演化
+## 7. 自动演化（实验性）
 
 **一句话：让机器自己“试配方”，一轮轮改到满意为止。**
 
@@ -182,7 +182,7 @@ java -jar app/target/assay.jar evolve-auto \
   --max-rounds 1 --max-candidates-per-round 2 --loop-id demo-auto
 ```
 
-## 8. 范围审计
+## 8. 范围审计（实验性 / 可选扩展）
 
 **一句话：检查 AI 改代码有没有“越界”。**
 

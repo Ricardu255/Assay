@@ -28,27 +28,6 @@ final class RunSummary {
             int maxInFlight,
             int retries,
             double timeoutSeconds,
-            boolean collectFewShot,
-            String runIdentity) {
-        return metadata(
-                caseCount,
-                workers,
-                requestedWorkers,
-                maxInFlight,
-                retries,
-                timeoutSeconds,
-                timeoutSeconds,
-                collectFewShot,
-                runIdentity);
-    }
-
-    static Map<String, Object> metadata(
-            int caseCount,
-            int workers,
-            int requestedWorkers,
-            int maxInFlight,
-            int retries,
-            double timeoutSeconds,
             double timeoutBudgetSeconds,
             boolean collectFewShot,
             String runIdentity) {

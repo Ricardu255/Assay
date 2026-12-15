@@ -166,6 +166,61 @@ class CompareCliTest {
         assertTrue(markdown.contains("`A`"), markdown);
     }
 
+    @Test
+    void storedRunIdComparisonKeepsIncompleteRunStatus(@TempDir Path root) {
+        Path storePath = root.resolve("store");
+        try (ResultStore store = new ResultStore(storePath)) {
+            store.startRun("partial", "adapter", "suite", "online",
+                    Map.of("case_count", 2, "dataset_hash", "HASH-1"));
+            store.saveCases(List.of(new CaseResult(
+                    "partial",
+                    "suite",
+                    "online",
+                    evalCase("A"),
+                    trace("A", "SUPPORT"),
+                    List.of(new CheckResult("structure", "hard", "route", true, "SUPPORT", "SUPPORT")))));
+            store.finishRun("partial", "budget_exhausted");
+
+            store.startRun("base", "adapter", "suite", "online",
+                    Map.of("case_count", 2, "dataset_hash", "HASH-1"));
+            store.saveCases(List.of(
+                    new CaseResult(
+                            "base",
+                            "suite",
+                            "online",
+                            evalCase("A"),
+                            trace("A", "SUPPORT"),
+                            List.of(new CheckResult("structure", "hard", "route", true, "SUPPORT", "SUPPORT"))),
+                    new CaseResult(
+                            "base",
+                            "suite",
+                            "online",
+                            evalCase("B"),
+                            trace("B", "SUPPORT"),
+                            List.of(new CheckResult("structure", "hard", "route", true, "SUPPORT", "SUPPORT")))));
+            store.finishRun("base", "passed");
+        }
+
+        Path report = root.resolve("compare.json");
+        int code = AssayCli.run(new String[] {
+            "compare",
+            "--baseline", "partial",
+            "--candidate", "base",
+            "--store", storePath.toString(),
+            "--profile", "strict",
+            "--format", "json",
+            "--output", report.toString()
+        });
+
+        assertEquals(1, code);
+        Map<String, Object> payload = Json.parseObject(AtomicFiles.readText(report));
+        assertEquals("budget_exhausted", asMap(payload.get("baseline")).get("status"));
+        assertTrue(((Number) asMap(payload.get("baseline")).get("case_count")).intValue() == 1);
+        assertTrue(asList(asMap(payload.get("gate")).get("violations")).stream()
+                .map(CompareCliTest::asMap)
+                .anyMatch(item -> "run_completeness".equals(item.get("rule"))));
+    }
+
     private static EvalCase evalCase(String caseId) {
         return new EvalCase(
                 caseId,

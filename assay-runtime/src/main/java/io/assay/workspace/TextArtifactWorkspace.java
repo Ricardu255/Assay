@@ -6,6 +6,7 @@ import io.assay.model.TextCandidate;
 import io.assay.model.TextFileOperation;
 import io.assay.support.AtomicFiles;
 import io.assay.support.ExclusiveFileLock;
+import io.assay.support.Hashes;
 import io.assay.support.Names;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,9 +17,9 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -275,12 +276,7 @@ public final class TextArtifactWorkspace {
 
     /** Hashes the whole tree so a partially applied candidate set can be detected on resume. */
     static String treeSha256(Path path) {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is required but unavailable", error);
-        }
+        MessageDigest digest = Hashes.newSha256();
         Map<String, String> files = asStringMap(readArtifact(path));
         for (Map.Entry<String, String> entry : files.entrySet()) {
             digest.update(entry.getKey().getBytes(StandardCharsets.UTF_8));
@@ -288,12 +284,7 @@ public final class TextArtifactWorkspace {
             digest.update(entry.getValue().getBytes(StandardCharsets.UTF_8));
             digest.update((byte) 0);
         }
-        StringBuilder builder = new StringBuilder();
-        for (byte item : digest.digest()) {
-            builder.append(Character.forDigit((item >> 4) & 0xF, 16));
-            builder.append(Character.forDigit(item & 0xF, 16));
-        }
-        return builder.toString();
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static String fileName(Path path) {

@@ -74,7 +74,7 @@ final class QueueSubmitCommand {
                 // make the same request look like a conflict.
                 runId = idempotencyKey == null
                         ? "queued-" + Ids.shortId()
-                        : "queued-" + CliIds.stableId(idempotencyKey);
+                        : "queued-" + Ids.stableId(idempotencyKey);
             }
             payload.put("run_id", runId);
             Job job = store.submit(idempotencyKey, payload, args.integer("max-attempts"));

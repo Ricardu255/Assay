@@ -5,17 +5,14 @@ import io.assay.model.CheckResult;
 import io.assay.store.Results;
 import io.assay.support.Names;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Properties;
 import java.util.UUID;
 import javax.sql.DataSource;
 
@@ -70,31 +67,7 @@ public final class JdbcResultStore implements Results {
         if (url == null || !url.startsWith("jdbc:")) {
             throw new IllegalArgumentException("JDBC store requires a jdbc: URL");
         }
-        Properties properties = new Properties();
-        copyEnvironment(properties, "ASSAY_DB_USER", "user");
-        copyEnvironment(properties, "ASSAY_DB_PASSWORD", "password");
-        String normalized = normalizeUrl(url);
-        return new JdbcResultStore(() -> DriverManager.getConnection(normalized, properties));
-    }
-
-    /**
-     * H2 file databases close when the last connection is closed; reopening them in the same JVM can
-     * make the database read-only unless the close delay is set. Keep the database alive for the
-     * process so the per-operation connection model of this store stays usable.
-     */
-    private static String normalizeUrl(String url) {
-        String lower = url.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("jdbc:h2:file:") || lower.contains("db_close_delay")) {
-            return url;
-        }
-        return url + (url.endsWith(";") ? "" : ";") + "DB_CLOSE_DELAY=-1";
-    }
-
-    private static void copyEnvironment(Properties properties, String environment, String property) {
-        String value = System.getenv(environment);
-        if (value != null && !value.isBlank()) {
-            properties.setProperty(property, value);
-        }
+        return new JdbcResultStore(JdbcConnectionFactory.fromUrl(url)::open);
     }
 
     /**

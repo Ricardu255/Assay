@@ -6,22 +6,19 @@ import io.assay.runner.JobStatus;
 import io.assay.runner.JobStore;
 import io.assay.runner.RetryPolicy;
 import io.assay.support.AtomicFiles;
+import io.assay.support.Hashes;
 import io.assay.support.Ids;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -388,13 +385,7 @@ public final class FileJobStore implements JobStore {
     }
 
     private Path indexFile(String runId) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(runId.getBytes(StandardCharsets.UTF_8));
-            return runIndex.resolve(HexFormat.of().formatHex(digest) + ".job");
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is unavailable", error);
-        }
+        return runIndex.resolve(Hashes.sha256(runId) + ".job");
     }
 
     private void index(Job job) throws IOException {

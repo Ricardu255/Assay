@@ -15,6 +15,9 @@ case "$JAVA_SPEC" in
     ;;
 esac
 ASSAY_JAR=assay.jar
+if [ ! -f "$ASSAY_JAR" ] && [ -f "app/target/assay.jar" ]; then
+  ASSAY_JAR=app/target/assay.jar
+fi
 if [ ! -f "$ASSAY_JAR" ]; then
   if ! command -v mvn >/dev/null 2>&1; then
     echo 'This source checkout needs Maven on PATH.' >&2
