@@ -130,6 +130,7 @@
       scenarios: scenarioRows(cases),
       rules: typeof ui.ruleStats === "function" ? ui.ruleStats(source) : [],
       metrics: typeof ui.metricStats === "function" ? ui.metricStats(source) : [],
+      runMetrics: object(source.run_metrics),
       failureReasons: failureReasons(failedCases),
       topFailures: failedCases.slice(0, 5).map((item) => ({
         ...item,
@@ -229,49 +230,6 @@
     };
   }
 
-  function autoView(payload = {}) {
-    const source = object(payload);
-    const rounds = array(source.rounds);
-    const decisions = { accept: 0, reject: 0, rollback: 0 };
-    const roundDecisions = rounds.map((rawRound, index) => {
-      const round = object(rawRound);
-      const counts = { accept: 0, reject: 0, rollback: 0 };
-      for (const entry of array(round.candidates)) {
-        const decision = String(object(object(entry).evaluation).decision || "").toLowerCase();
-        if (decision in counts) {
-          counts[decision]++;
-          decisions[decision]++;
-        }
-      }
-      return { label: `第 ${round.round || index + 1} 轮`, counts };
-    });
-    const roundPassRates = rounds.map((rawRound, index) => {
-      const round = object(rawRound);
-      let baseline = null;
-      let candidate = null;
-      for (const entry of array(round.candidates)) {
-        const comparison = object(object(object(object(entry).evaluation).comparisons).improvement);
-        const rate = number(object(comparison.candidate).hard_pass_rate);
-        if (rate !== null && (candidate === null || rate > candidate)) {
-          candidate = rate;
-          baseline = number(object(comparison.baseline).hard_pass_rate);
-        }
-      }
-      return { label: `第 ${round.round || index + 1} 轮`, baseline, candidate };
-    });
-    return {
-      rounds: rounds.length,
-      candidates: decisions.accept + decisions.reject + decisions.rollback,
-      decisions,
-      roundDecisions,
-      roundPassRates,
-      usage: object(source.usage),
-      status: String(source.status || "unknown").toLowerCase(),
-      currentVersion: source.current_version,
-      error: source.error
-    };
-  }
-
   function releaseView(payload = {}) {
     const source = object(payload);
     const stages = array(source.stages).map((rawStage, index) => {
@@ -297,7 +255,7 @@
     };
   }
 
-  const api = { caseStatus, runView, overviewView, compareView, autoView, releaseView };
+  const api = { caseStatus, runView, overviewView, compareView, releaseView };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AssayModel = api;
 })(globalThis);

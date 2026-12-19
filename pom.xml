@@ -28,7 +28,6 @@
 
   <modules>
     <module>assay-core</module>
-    <module>assay-synth</module>
     <module>assay-store-file</module>
     <module>assay-store-jdbc</module>
     <module>assay-bootstrap</module>
@@ -74,11 +73,6 @@
       <dependency>
         <groupId>io.assay</groupId>
         <artifactId>assay-store-file</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.assay</groupId>
-        <artifactId>assay-synth</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -39,15 +39,7 @@ final class RunReportWriter {
 
     /** Wilson score interval, used so a small scenario sample is not read as a precise rate. */
     static double[] wilson(int successes, int total) {
-        if (total == 0) {
-            return new double[] {0.0, 0.0};
-        }
-        double z = 1.959963984540054;
-        double rate = (double) successes / total;
-        double denominator = 1 + z * z / total;
-        double centre = rate + z * z / (2.0 * total);
-        double margin = z * Math.sqrt((rate * (1 - rate) + z * z / (4.0 * total)) / total);
-        return new double[] {(centre - margin) / denominator, (centre + margin) / denominator};
+        return RunMetrics.wilson(successes, total);
     }
 
     /** Writes {@code results.json}, {@code report.md}, {@code scenario_stats.json}, and the queues. */
@@ -64,10 +56,12 @@ final class RunReportWriter {
         if (!metricStats.isEmpty()) {
             summary.put("metric_stats", metricStats);
         }
+        Map<String, Object> runMetrics = RunMetrics.summarize(asList(summary.get("results")));
+        summary.put("run_metrics", runMetrics);
         AtomicFiles.writeText(outputDir.resolve("results.json"), Json.write(summary, 2) + "\n");
 
         RunDetails details = collectRunDetails(summary);
-        List<String> report = renderRunReport(summary, ruleStats, multiAgent, metricStats, details);
+        List<String> report = renderRunReport(summary, ruleStats, multiAgent, metricStats, runMetrics, details);
         AtomicFiles.writeText(outputDir.resolve("report.md"), Fmt.join(report));
         AtomicFiles.writeText(
                 outputDir.resolve("scenario_stats.json"),
@@ -151,6 +145,7 @@ final class RunReportWriter {
             Map<String, Object> ruleStats,
             Map<String, Object> multiAgent,
             Map<String, Object> metricStats,
+            Map<String, Object> runMetrics,
             RunDetails details) {
         List<String> report = new ArrayList<>();
         report.add("# Agent Evaluation Report " + DASH + " " + summary.get("run_id"));
@@ -162,6 +157,7 @@ final class RunReportWriter {
         report.add("- Hard failures: " + summary.get("hard_failures"));
         report.add("- Soft/review warnings: " + summary.get("soft_warnings"));
         appendBudget(report, summary);
+        appendRunMetrics(report, runMetrics);
 
         report.add("");
         report.add("## Suspected modules");
@@ -200,6 +196,77 @@ final class RunReportWriter {
         if (intValue(summary.get("skipped_case_count")) > 0) {
             report.add("- Cases skipped by budget: " + summary.get("skipped_case_count"));
         }
+    }
+
+    private static void appendRunMetrics(List<String> report, Map<String, Object> runMetrics) {
+        Map<String, Object> outcome = asMap(runMetrics.get("outcome"));
+        Map<String, Object> behavior = asMap(runMetrics.get("behavior"));
+        Map<String, Object> efficiency = asMap(runMetrics.get("efficiency"));
+        if (outcome.isEmpty()) {
+            return;
+        }
+        int cases = intValue(outcome.get("case_count"));
+        report.add("");
+        report.add("## Run metrics");
+        report.add("");
+        Object rate = outcome.get("hard_pass_rate");
+        report.add("- Hard pass rate: " + intValue(outcome.get("hard_passes")) + "/" + cases + " ("
+                + (rate instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH)
+                + ", 95% CI " + interval(outcome.get("hard_pass_rate_confidence_95")) + ")");
+        report.add("- Soft warnings: " + intValue(outcome.get("soft_warnings")) + " across "
+                + intValue(outcome.get("cases_with_soft_warnings")) + " case(s)");
+        Object errorRate = outcome.get("execution_error_rate");
+        report.add("- Execution errors: " + intValue(outcome.get("execution_errors")) + " ("
+                + (errorRate instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH) + ")");
+        report.add("- Tool error rate: " + rateText(behavior.get("tool_error_rate"))
+                + " (" + intValue(behavior.get("tool_errors")) + " error events), denied tool events: "
+                + intValue(behavior.get("denied_tool_events")));
+        report.add("- Event errors: " + intValue(behavior.get("event_errors")) + " across "
+                + intValue(behavior.get("cases_with_event_errors")) + " case(s), retry events: "
+                + intValue(behavior.get("retry_events")) + " across "
+                + intValue(behavior.get("cases_with_retries")) + " case(s)");
+        report.add("");
+        report.add("| Metric | Samples | Mean | P50 | P95 | P99 | Max | Total |");
+        report.add("|---|---:|---:|---:|---:|---:|---:|---:|");
+        appendMetricRow(report, "Latency (ms)", behavior.get("latency_ms"), "%.1f");
+        appendMetricRow(report, "Steps", behavior.get("steps"), "%.2f");
+        appendMetricRow(report, "Model calls", behavior.get("model_calls"), "%.2f");
+        appendMetricRow(report, "Tool calls", behavior.get("tool_calls"), "%.2f");
+        appendMetricRow(report, "Input tokens", efficiency.get("input_tokens"), "%.1f");
+        appendMetricRow(report, "Output tokens", efficiency.get("output_tokens"), "%.1f");
+        appendMetricRow(report, "Total tokens", efficiency.get("total_tokens"), "%.1f");
+        appendMetricRow(report, "Cost (USD)", efficiency.get("cost_usd"), "%.5f");
+        report.add("");
+        report.add("> Samples are observed cases out of all cases; missing traces are excluded, "
+                + "never counted as zero.");
+    }
+
+    private static void appendMetricRow(
+            List<String> report, String label, Object rawStat, String format) {
+        Map<String, Object> stat = asMap(rawStat);
+        report.add("| " + label + " | " + intValue(stat.get("samples")) + "/"
+                + intValue(stat.get("case_count")) + " | " + number(stat.get("mean"), format)
+                + " | " + number(stat.get("p50"), format)
+                + " | " + number(stat.get("p95"), format)
+                + " | " + number(stat.get("p99"), format)
+                + " | " + number(stat.get("max"), format)
+                + " | " + number(stat.get("total"), format) + " |");
+    }
+
+    private static String number(Object value, String format) {
+        return value instanceof Number number ? String.format(Locale.ROOT, format, number.doubleValue()) : DASH;
+    }
+
+    private static String rateText(Object value) {
+        return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH;
+    }
+
+    private static String interval(Object value) {
+        if (value instanceof List<?> bounds && bounds.size() == 2
+                && bounds.get(0) instanceof Number low && bounds.get(1) instanceof Number high) {
+            return Fmt.percent1(low.doubleValue()) + "–" + Fmt.percent1(high.doubleValue());
+        }
+        return DASH;
     }
 
     private static void appendScenarioStats(List<String> report, RunDetails details) {
@@ -322,7 +389,10 @@ final class RunReportWriter {
             Map<String, Object> result = asMap(rawResult);
             Map<String, Object> trace =
                     result.get("trace") instanceof Map ? asMap(result.get("trace")) : Map.of();
-            Map<String, Object> metrics = asMap(trace.get("metrics"));
+            Map<String, Object> metrics = asMap(asMap(trace.get("fields")).get("metrics"));
+            if (metrics.isEmpty()) {
+                metrics = asMap(trace.get("metrics"));
+            }
             if (metrics.isEmpty()) {
                 continue;
             }

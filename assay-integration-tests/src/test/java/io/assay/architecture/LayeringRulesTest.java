@@ -38,13 +38,11 @@ class LayeringRulesTest {
         "io.assay.release", "io.assay.json", "io.assay.support", "io.assay.store"
     };
     private static final String[] RUNTIME = {
-        "io.assay.execution..", "io.assay.process..", "io.assay.workspace..",
-        "io.assay.llm..", "io.assay.diff..", "io.assay.audit..", "io.assay.trace..",
-        "io.assay.selection..", "io.assay.review..", "io.assay.opentrace..",
-        "io.assay.http..", "io.assay.autoevolve..", "io.assay.adapters.."
+        "io.assay.execution..", "io.assay.llm..", "io.assay.trace..", "io.assay.review..",
+        "io.assay.opentrace..", "io.assay.http..", "io.assay.adapters.."
     };
     private static final String[] ADAPTERS = {
-        "io.assay.store.file..", "io.assay.store.jdbc..", "io.assay.synth..",
+        "io.assay.store.file..", "io.assay.store.jdbc..",
         "io.assay.agentscope..", "io.assay.examples..", "io.assay.bootstrap.."
     };
     private static final String[] ENTRY_POINTS = {"io.assay.cli..", "io.assay.server.."};
@@ -70,7 +68,7 @@ class LayeringRulesTest {
     static final ArchRule store_adapters_only_depend_on_core =
         noClasses().that().resideInAnyPackage("io.assay.store.file..", "io.assay.store.jdbc..")
             .should().dependOnClassesThat().resideInAnyPackage(join(RUNTIME, ENTRY_POINTS, EXTENSIONS,
-                DASHBOARD, new String[]{"io.assay.synth..", "io.assay.agentscope..",
+                DASHBOARD, new String[]{"io.assay.agentscope..",
                     "io.assay.examples..", "io.assay.bootstrap.."}))
             .because("stores implement core interfaces and must not depend on services or entry points");
 
@@ -78,7 +76,7 @@ class LayeringRulesTest {
     static final ArchRule bootstrap_does_not_depend_on_services_or_entry_points =
         noClasses().that().resideInAnyPackage("io.assay.bootstrap..")
             .should().dependOnClassesThat().resideInAnyPackage(join(RUNTIME, ENTRY_POINTS, EXTENSIONS,
-                DASHBOARD, new String[]{"io.assay.synth..", "io.assay.agentscope..", "io.assay.examples.."}))
+                DASHBOARD, new String[]{"io.assay.agentscope..", "io.assay.examples.."}))
             .because("bootstrap only opens concrete stores for composition roots");
 
     @ArchTest
@@ -90,7 +88,7 @@ class LayeringRulesTest {
 
     @ArchTest
     static final ArchRule optional_adapters_stay_on_the_edge =
-        noClasses().that().resideInAnyPackage("io.assay.synth..", "io.assay.agentscope..", "io.assay.examples..")
+        noClasses().that().resideInAnyPackage("io.assay.agentscope..", "io.assay.examples..")
             .should().dependOnClassesThat().resideInAnyPackage(join(RUNTIME, ENTRY_POINTS, EXTENSIONS,
                 DASHBOARD, new String[]{"io.assay.store.file..", "io.assay.store.jdbc..", "io.assay.bootstrap.."}))
             .because("optional adapters depend on core contracts, not on runtime or composition modules");

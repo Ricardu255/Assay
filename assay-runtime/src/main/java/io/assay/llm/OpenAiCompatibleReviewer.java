@@ -6,7 +6,6 @@ import io.assay.json.Json;
 import io.assay.model.CheckResult;
 import io.assay.model.EvalCase;
 import io.assay.model.NormalizedTrace;
-import io.assay.selection.TestSelectionService;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -34,7 +33,7 @@ public record OpenAiCompatibleReviewer(
         double temperature,
         String provider,
         Integer maxTokens)
-        implements LlmReviewer, TestSelectionService.JsonReviewer {
+        implements LlmReviewer {
 
     /** Reads the client configuration from the environment. */
     public static OpenAiCompatibleReviewer fromEnvironment() {
@@ -94,7 +93,7 @@ public record OpenAiCompatibleReviewer(
     private static final HttpClient CLIENT =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    /** Transient provider failures (429/5xx/IO) retry briefly; long-running synthesis pays per call. */
+    /** Transient provider failures (429/5xx/IO) retry briefly; judge calls pay per attempt. */
     private static final int TRANSIENT_RETRIES = 2;
     private static final long RETRY_BACKOFF_MILLIS = 1_000;
 

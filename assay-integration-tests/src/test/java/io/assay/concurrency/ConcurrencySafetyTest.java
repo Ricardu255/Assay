@@ -7,12 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.assay.engine.EvaluationEngine;
 import io.assay.model.ProjectAdapter;
 import io.assay.store.file.ResultStore;
-import io.assay.support.ExclusiveFileLock;
 import io.assay.testing.ChildProcess;
-import io.assay.workspace.TextArtifactWorkspace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,36 +23,6 @@ import java.util.stream.Stream;
  * one process would be worthless for the two-operator scenario the framework exists to prevent.
  */
 class ConcurrencySafetyTest {
-
-    @Test
-    void loopLockRejectsASecondHolder(@TempDir Path root) {
-        TextArtifactWorkspace workspace = new TextArtifactWorkspace(root);
-
-        assertThrows(
-                IllegalStateException.class,
-                () -> {
-                    try (AutoCloseable first = workspace.lockLoop("same-loop")) {
-                        workspace.lockLoop("same-loop");
-                    }
-                });
-    }
-
-    @Test
-    void loopLockRejectsAnotherProcess(@TempDir Path root) throws Exception {
-        TextArtifactWorkspace workspace = new TextArtifactWorkspace(root);
-        ChildProcess child = ChildProcess.launch(root, "workspace-lock", root);
-        try {
-            child.go();
-            child.awaitReady(20_000);
-
-            IllegalStateException error =
-                    assertThrows(IllegalStateException.class, () -> workspace.lockLoop("cross-process-loop"));
-            assertTrue(error.getMessage().contains("already running"), error.getMessage());
-            assertEquals(0, child.finish(20_000));
-        } finally {
-            child.kill();
-        }
-    }
 
     @Test
     void runLockRejectsAnotherProcess(@TempDir Path root) throws Exception {
@@ -138,19 +105,6 @@ class ConcurrencySafetyTest {
             assertEquals(32, engine.requestedWorkers());
             assertEquals(2, engine.workers());
             assertEquals(4, engine.maxInFlight());
-        }
-    }
-
-    @Test
-    void interruptedLockIsReleasedSoTheNextHolderProceeds(@TempDir Path root) throws Exception {
-        Path lockPath = root.resolve(".locks/loop.lock");
-        TextArtifactWorkspace workspace = new TextArtifactWorkspace(root);
-
-        try (ExclusiveFileLock ignored = workspace.lockLoop("loop")) {
-            assertTrue(Files.exists(lockPath));
-        }
-        try (ExclusiveFileLock ignored = workspace.lockLoop("loop")) {
-            // A released lock must be immediately reacquirable, including by this same process.
         }
     }
 }

@@ -24,9 +24,9 @@ Windows 也可以双击 `assay.cmd`，macOS / Linux 运行 `sh ./assay`。
 
 ## 界面结构（2026-11 改版）
 
-- 主导航只保留四个常用入口：**总览 / 开始评测 / 运行记录 / 版本对比**；任务队列、版本演化、自动演化、范围审计、发布验证收进「更多」。其中自动演化与范围审计属于实验性/可选扩展，默认主流程不依赖。
+- 主导航只保留四个常用入口：**总览 / 开始评测 / 运行记录 / 版本对比**；任务队列、版本演化、发布验证收进「更多」。
 - **总览**新增运行状态环形图、测试集健康柱状图和 7 天通过率折线图，先看整体再点进记录。
-- **运行记录**默认打开「概览」页签：结论卡 + 用例状态环形图 + 规则/场景通过率柱状图 + 失败原因 + 需要优先处理的用例。
+- **运行记录**默认打开「概览」页签：结论卡 + 用例状态环形图 + 规则/场景通过率柱状图 + 失败原因 + 运行指标 + 需要优先处理的用例。
 - **版本对比**新增门禁结论卡、用例状态迁移堆叠图和场景通过率对比分组柱状图。
 - **开始评测**页可以直接「运行内置示例」或「去任务队列」提交；带 `--worker` 时不需要复制命令。
 
@@ -81,12 +81,13 @@ Windows 也可以双击 `assay.cmd`，macOS / Linux 运行 `sh ./assay`。
 
 点开一份报告，顶部先给出一张**结论卡**：通过 / 通过但有复核信号 / 未通过，并列出首个失败用例、被拒工具、subagent 交接、最长重复步骤等关键发现。
 
-默认打开「概览」页签，先看四张图和一张表：
+默认打开「概览」页签，先看四张图、运行指标和一张表：
 
 - **用例状态**环形图：通过 / 软告警 / 硬失败各多少条
 - **规则通过率**柱状图：哪条规则最容易挂
 - **场景通过率**柱状图：哪类题目表现最差
 - **失败原因**柱状图：失败集中在哪些规则
+- **运行指标**：工具错误率、事件错误、重试、延迟 / 步骤 / 模型与工具调用 / Token / 成本的均值与 P50/P95/最大值，并显示样本覆盖率
 - **需要优先处理的用例**：首个失败用例和对应 Trace 入口
 
 下面还有固定页签，报告含 `multi_agent` 时还会多一个「多智能体」：
@@ -152,56 +153,7 @@ java -jar app/target/assay.jar evolve \
   --store .assay/store --output .assay/runs --experiment-id demo-evolution
 ```
 
-## 7. 自动演化（实验性）
-
-**一句话：让机器自己“试配方”，一轮轮改到满意为止。**
-
-页面顶部现在有两张图：每轮决策柱状图（标题旁标注候选总数）、基线 vs 最佳候选通过率折线图；下面保留每轮诊断和候选表。
-
-流程：
-
-1. 诊断当前版本哪里不行
-2. 自动生成几个候选改法（改 prompt、改规则、改文本文件）
-3. 在沙箱里试着改
-4. 拿三组题分别考试
-5. 行就采用，不行就扔掉或回退
-6. 继续下一轮，直到用完轮数 / 时间 / 调用次数
-
-它**不会动生产代码**，只在沙箱里试。适合“没有现成候选，让系统自动试几版看看”。
-
-生成示例：
-
-```bash
-java -jar app/target/assay.jar evolve-auto \
-  --auto-adapter io.assay.examples.IntentRouterAutoEvolution \
-  --policy examples/evolution.policy.json \
-  --improvement examples/evolution.improvement.jsonl \
-  --regression examples/evolution.regression.jsonl \
-  --holdout examples/evolution.holdout.jsonl \
-  --store .assay/store --output .assay/runs --workspace .assay/workspaces \
-  --max-rounds 1 --max-candidates-per-round 2 --loop-id demo-auto
-```
-
-## 8. 范围审计（实验性 / 可选扩展）
-
-**一句话：检查 AI 改代码有没有“越界”。**
-
-给它一个任务说明和一段 Git 改动，它检查：
-
-- 有没有改任务没要求的文件
-- 有没有顺手加无关功能
-- 有没有碰到禁止修改的路径
-- 改动有没有证据支撑
-
-结论：明确越界 / 疑似越界 / 证据不足 / 没发现明显问题。
-
-```bash
-java -jar app/target/assay.jar audit-scope \
-  --repository . --base HEAD~1 --target HEAD \
-  --spec task-spec.json --output .assay/audits/demo
-```
-
-## 9. 发布验证
+## 7. 发布验证
 
 **一句话：出厂前的流水线质检。**
 
@@ -233,10 +185,9 @@ java -jar app/target/assay.jar audit-scope \
 | accept / reject / rollback | 采用 / 不采用 / 退回旧版 |
 | 任务队列 | 提交后由后台 worker 排队执行 |
 
-## 三者怎么选
+## 两者怎么选
 
 | 功能 | 输入 | 输出 | 什么时候用 |
 |---|---|---|---|
 | 版本对比 | 两次已存 run | PASS / WARNING / BLOCK | 同一批用例，发布前后快速门禁 |
 | 版本演化 | 基线/候选 adapter + 三组数据集 | accept / reject / rollback | 已知候选版本的综合验收 |
-| 自动演化 | 自动演化 adapter + 三组数据集 | 自动生成并评测候选，推进版本 | 没有现成候选，让系统自动试错 |

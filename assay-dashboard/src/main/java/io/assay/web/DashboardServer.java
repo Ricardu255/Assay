@@ -129,8 +129,6 @@ public final class DashboardServer implements AutoCloseable {
                     sendJson(exchange, 200, catalog.metricHistory(query.get("metric"), query.get("suite"), limit));
                 } else if (path.startsWith("/api/artifacts/")) {
                     sendJson(exchange, 200, catalog.read(path.substring("/api/artifacts/".length())));
-                } else if (path.startsWith("/api/audit-patch/")) {
-                    sendJson(exchange, 200, catalog.readAuditPatch(path.substring("/api/audit-patch/".length())));
                 } else if (STATIC_RESOURCES.containsKey(path)) {
                     String name = "/".equals(path) ? "index.html" : path.substring(1);
                     try (InputStream input = DashboardServer.class.getResourceAsStream("/io/assay/web/" + name)) {

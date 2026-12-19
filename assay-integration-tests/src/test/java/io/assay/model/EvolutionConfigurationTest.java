@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.assay.engine.EvaluationEngine;
 import io.assay.json.Json;
-import io.assay.process.AgentProcessRunner;
 import io.assay.store.file.ResultStore;
 import io.assay.testing.Fixtures;
 import org.junit.jupiter.api.Test;
@@ -50,8 +49,6 @@ class EvolutionConfigurationTest {
         assertThrows(IllegalArgumentException.class, () -> new MetricObjective("quality", "score", Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> MetricObjective.fromDict(
                 Map.of("name", "quality", "metric", "score", "maximum_regression", "invalid")));
-        assertThrows(IllegalArgumentException.class, () -> new EvolutionBudget(1, 1, Double.NaN, null));
-        assertThrows(IllegalArgumentException.class, () -> new EvolutionBudget(1, 1, Double.POSITIVE_INFINITY, null));
         assertThrows(IllegalArgumentException.class, () -> new ScenarioGate("critical", List.of("typo"), 0.9));
     }
 
@@ -137,8 +134,6 @@ class EvolutionConfigurationTest {
             for (double timeout : List.of(Double.NaN, Double.POSITIVE_INFINITY, 0.0, -1.0)) {
                 assertThrows(IllegalArgumentException.class,
                         () -> new EvaluationEngine(adapter, store, null, 1, 0, timeout, false, null));
-                assertThrows(IllegalArgumentException.class,
-                        () -> AgentProcessRunner.runAgentProcess(List.of("unused"), root, null, timeout, Map.of(), 1024));
             }
             assertThrows(IllegalArgumentException.class,
                     () -> new EvaluationEngine(adapter, store, null, 0, 0, 30, false, null));

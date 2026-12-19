@@ -29,9 +29,14 @@ class CalibrationReportTest {
         assertEquals(1, matrix.get("true_negative"));
         assertEquals(0.5, (double) report.get("precision"), 1e-9);
         assertEquals(0.5, (double) report.get("recall"), 1e-9);
+        assertEquals(0.5, (double) report.get("specificity"), 1e-9);
         assertEquals(0.5, (double) report.get("f1"), 1e-9);
+        assertEquals(0.5, (double) report.get("balanced_accuracy"), 1e-9);
         assertEquals(0.5, (double) report.get("agreement"), 1e-9);
-        assertTrue(CalibrationReport.markdown(report).contains("| Auto: bad | 1 | 1 |"));
+        assertEquals(0.0, (double) report.get("kappa"), 1e-9);
+        String markdown = CalibrationReport.markdown(report);
+        assertTrue(markdown.contains("| Auto: bad | 1 | 1 |"));
+        assertTrue(markdown.contains("Cohen's kappa"));
     }
 
     @Test

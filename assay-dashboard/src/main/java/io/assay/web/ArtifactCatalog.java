@@ -3,7 +3,6 @@ package io.assay.web;
 import static io.assay.model.Values.asMap;
 import io.assay.json.Json;
 import io.assay.model.SafePath;
-import io.assay.support.Hashes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -25,8 +24,7 @@ import java.util.stream.Stream;
 public final class ArtifactCatalog {
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
     private static final Map<String, String> KINDS = Map.of(
-            "results.json", "run", "evolution.json", "evolution",
-            "auto_evolution.json", "auto", "scope_audit.json", "audit", "release.json", "release",
+            "results.json", "run", "evolution.json", "evolution", "release.json", "release",
             "compare.json", "compare");
     private static final int MAX_CACHED_SUMMARIES = 512;
     private final Path root;
@@ -187,10 +185,9 @@ public final class ArtifactCatalog {
         fields.put("name", switch (kind) {
             case "run" -> payload.getOrDefault("run_id", relative);
             case "evolution" -> payload.getOrDefault("experiment_id", relative);
-            case "auto" -> payload.getOrDefault("loop_id", relative);
             case "release" -> payload.getOrDefault("release_id", relative);
             case "compare" -> nameOf(baseline, "baseline") + " -> " + nameOf(candidate, "candidate");
-            default -> payload.getOrDefault("requirement", relative);
+            default -> relative;
         });
         Object status = "compare".equals(kind)
                 ? String.valueOf(gate.getOrDefault("status", "unknown")).toLowerCase(Locale.ROOT)
@@ -253,24 +250,6 @@ public final class ArtifactCatalog {
     private static String fileName(Path path) {
         Path name = path.getFileName();
         return name == null ? "" : name.toString();
-    }
-
-    /** Only the fixed patch next to an audit report is exposed, never arbitrary workspace files. */
-    public Map<String, Object> readAuditPatch(String id) throws IOException {
-        Path report = reportPath(id);
-        if (!fileName(report).equals("scope_audit.json")) {
-            throw new IllegalArgumentException("patches are only available for scope audits");
-        }
-        Map<String, Object> audit = read(id);
-        Path patch = report.resolveSibling("diff.patch");
-        validateContainedFile(patch);
-        String text = readText(patch, 8L * 1024 * 1024);
-        String digest = Hashes.sha256(text);
-        Object expected = audit.get("diff_sha256");
-        if (expected != null && !digest.equalsIgnoreCase(String.valueOf(expected))) {
-            throw new IllegalArgumentException("diff.patch SHA-256 does not match the audit report");
-        }
-        return Map.of("text", text, "sha256", digest, "verified", expected != null);
     }
 
     private Path reportPath(String id) throws IOException {

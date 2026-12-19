@@ -1,6 +1,6 @@
 package io.assay.support;
 
-/** Message rendering shared by the engine, metric, and synthesis failure paths. */
+/** Message rendering shared by the engine, metric, and adapter failure paths. */
 public final class Errors {
 
     private Errors() {

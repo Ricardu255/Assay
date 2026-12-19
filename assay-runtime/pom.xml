@@ -15,7 +15,7 @@
   <packaging>jar</packaging>
 
   <name>Assay Runtime Services</name>
-  <description>Trace, audit, test selection, review, process, and evolution services</description>
+  <description>Trace, HTTP, review, adapter loading, and LLM services</description>
 
   <dependencies>
     <dependency>

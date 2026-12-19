@@ -2,16 +2,13 @@
 
 const sections = [
   ["overview", "总览", "▦"], ["setup", "开始评测", "+"], ["run", "运行记录", "▤"], ["compare", "版本对比", "⇋"],
-  ["queue", "任务队列", "▶"], ["evolution", "版本演化", "⇄"], ["auto", "自动演化", "⟳"],
-  ["audit", "范围审计", "◇"], ["release", "发布验证", "✓"]
+  ["queue", "任务队列", "▶"], ["evolution", "版本演化", "⇄"], ["release", "发布验证", "✓"]
 ];
 const primarySections = new Set(["overview", "setup", "run", "compare"]);
 const sectionHints = {
   run: "每次评测的用例、Trace、规则和原始证据。",
   compare: "同一批用例，比较两次已存运行的发布门禁。",
   evolution: "基线 vs 候选在 improvement / regression / holdout 三组数据上的决策。",
-  auto: "自动诊断 → 生成候选 → 沙箱评测 → 接受 / 拒绝 / 回退的迭代记录。",
-  audit: "检查 AI 改动是否越界，并查看 diff 证据。",
   release: "regression → smoke → full 的发布验证阶段。"
 };
 const labels = {
@@ -477,9 +474,6 @@ async function restoreLocation() {
         if (type === "run" && ["baseline", "candidate"].includes(first) && ["improvement", "regression", "holdout"].includes(second)) {
           const run = object(payload[`${first}_runs`])[second]; if (!run) break;
           inlineReport("run", run, trail);
-        } else if (type === "proposal" && /^\d+$/.test(first) && /^\d+$/.test(second)) {
-          const evaluation = array(object(array(payload.rounds)[+first]).candidates)[+second]?.evaluation;
-          if (!evaluation) break; inlineReport("evolution", evaluation, trail);
         } else if (type === "stage" && /^\d+$/.test(first)) {
           const run = array(payload.stages)[+first]; if (!run) break; inlineReport("run", run, trail);
         } else break;
@@ -713,7 +707,45 @@ function runSummary(view) {
     <section class="panel"><div class="panel-head"><h2>规则通过率</h2><span class="muted">低通过率优先</span></div><div class="panel-body">${AssayCharts.barChart({ items: ruleItems, max: 1, format: "percent", label: "规则通过率", empty: "本次运行没有规则统计。" })}</div></section>
     <section class="panel"><div class="panel-head"><h2>场景通过率</h2><span class="muted">硬门禁 · 按用例加权</span></div><div class="panel-body">${AssayCharts.barChart({ items: scenarioItems, max: 1, format: "percent", label: "场景通过率", empty: "没有场景数据。" })}</div></section>
     <section class="panel"><div class="panel-head"><h2>失败原因</h2><span class="muted">按失败规则计数</span></div><div class="panel-body">${AssayCharts.barChart({ items: reasonItems, format: "number", label: "失败原因分布", empty: "没有失败用例。" })}</div></section>
-  </div>${topFailuresPanel(view)}`;
+  </div>${runMetricsPanel(view.payload)}${topFailuresPanel(view)}`;
+}
+
+function runMetricsPanel(payload) {
+  const metrics = object(payload.run_metrics);
+  if (!Object.keys(metrics).length) return "";
+  const outcome = object(metrics.outcome);
+  const behavior = object(metrics.behavior);
+  const efficiency = object(metrics.efficiency);
+  const formatNumber = (value, digits = 2) => number(value) === null ? "—" : Number(value).toLocaleString("zh-CN", { maximumFractionDigits: digits });
+  const rows = [
+    ["延迟 (ms)", behavior.latency_ms, 1],
+    ["步骤", behavior.steps, 2],
+    ["模型调用", behavior.model_calls, 2],
+    ["工具调用", behavior.tool_calls, 2],
+    ["输入 Token", efficiency.input_tokens, 1],
+    ["输出 Token", efficiency.output_tokens, 1],
+    ["总 Token", efficiency.total_tokens, 1],
+    ["成本 (USD)", efficiency.cost_usd, 5]
+  ];
+  const toolErrorRate = number(behavior.tool_error_rate);
+  const executionErrorRate = number(outcome.execution_error_rate);
+  return `<section class="panel section-gap">
+    <div class="panel-head"><h2>运行指标</h2><span class="muted">样本数 / 用例数 · 缺失不计为 0</span></div>
+    <div class="panel-body">
+      <div class="multi-metrics">
+        <div class="multi-metric"><span>工具错误率</span><strong>${toolErrorRate === null ? "—" : percent(toolErrorRate)}</strong><small>${integer(behavior.tool_errors)} 个错误事件</small></div>
+        <div class="multi-metric"><span>事件错误</span><strong>${integer(behavior.event_errors)}</strong><small>${integer(behavior.cases_with_event_errors)} 条用例</small></div>
+        <div class="multi-metric"><span>重试事件</span><strong>${integer(behavior.retry_events)}</strong><small>${integer(behavior.cases_with_retries)} 条用例</small></div>
+        <div class="multi-metric"><span>执行错误率</span><strong>${executionErrorRate === null ? "—" : percent(executionErrorRate)}</strong><small>${integer(outcome.execution_errors)} 条用例</small></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>指标</th><th>样本</th><th>均值</th><th>P50</th><th>P95</th><th>最大</th></tr></thead><tbody>
+        ${rows.map(([label, stat, digits]) => {
+          const row = object(stat);
+          return `<tr><td>${escape(label)}</td><td class="number">${integer(row.samples)}/${integer(row.case_count)}</td><td class="number">${formatNumber(row.mean, digits)}</td><td class="number">${formatNumber(row.p50, digits)}</td><td class="number">${formatNumber(row.p95, digits)}</td><td class="number">${formatNumber(row.max, digits)}</td></tr>`;
+        }).join("")}
+      </tbody></table></div>
+    </div>
+  </section>`;
 }
 
 function topFailuresPanel(view) {
@@ -1029,118 +1061,6 @@ function caseTransitionPanels(payload) {
   return summary + diagnosisCharts + regressionPanel;
 }
 
-function renderAuto(context) {
-  const payload = context.payload, rounds = array(payload.rounds);
-  const view = AssayModel.autoView(payload);
-  const decisionColors = {
-    accept: "var(--chart-good)", reject: "var(--chart-bad)", rollback: "var(--chart-warning)"
-  };
-  const roundDecisionGroups = view.roundDecisions.map((row) => ({
-    label: row.label,
-    values: ["accept", "reject", "rollback"].map((name) => ({
-      label: labels[name], value: row.counts[name], color: decisionColors[name]
-    }))
-  }));
-  const passRateSeries = [
-    {
-      label: "基线",
-      color: "var(--silver)",
-      points: view.roundPassRates.map((row) => ({ label: row.label, value: row.baseline }))
-    },
-    {
-      label: "最佳候选",
-      color: "var(--teal)",
-      points: view.roundPassRates.map((row) => ({ label: row.label, value: row.candidate }))
-    }
-  ];
-  return `${detailHeader(context)}<div class="stats">${stat("当前版本", payload.current_version || "—", "沙箱内的候选版本")}${stat("已记录轮次", integer(rounds.length), "展开候选查看完整演化对比")}${stat("诊断 / 生成调用", integer(view.usage.evolver_calls), "按演化器调用计数")}${stat("循环状态", labels[payload.status] || payload.status || "—", "结果保留在工作区")}</div>
-    <div class="chart-grid">
-      <section class="panel"><div class="panel-head"><h2>每轮决策</h2><span class="muted">共 ${integer(view.candidates)} 个候选 · 接受 / 拒绝 / 回退</span></div><div class="panel-body">${AssayCharts.groupedBar({ groups: roundDecisionGroups, format: "number", label: "每轮候选决策", legend: ["accept", "reject", "rollback"].map((name) => ({ label: labels[name], color: decisionColors[name] })), empty: "还没有完成的轮次。" })}</div></section>
-      <section class="panel"><div class="panel-head"><h2>通过率趋势</h2><span class="muted">改善集 · 基线 vs 最佳候选</span></div><div class="panel-body">${AssayCharts.lineChart({ series: passRateSeries, min: 0, max: 1, format: "percent", label: "每轮基线 vs 最佳候选通过率", empty: "还没有轮次数据。" })}</div></section>
-    </div>
-    ${payload.error ? `<div class="error-box">${escape(payload.error)}</div>` : ""}
-    ${rounds.map((round, roundIndex) => `<section class="panel round"><div class="panel-head"><h2>第 ${escape(round.round || roundIndex + 1)} 轮</h2><span class="count-chip">${array(round.candidates).length} 个候选</span></div><div class="panel-body"><p class="round-note">${escape(object(round.diagnosis).summary || "没有诊断说明")}</p>
-      ${array(round.candidates).length ? `<div class="table-wrap"><table><thead><tr><th>候选</th><th>版本</th><th>决策</th><th>查看</th></tr></thead><tbody>${array(round.candidates).map((entry, candidateIndex) => `<tr><td>${escape(object(entry.candidate).candidate_id)}<div class="record-path">${escape(object(entry.candidate).summary)}</div></td><td>${escape(object(entry.candidate).candidate_version)}</td><td>${badge(object(entry.evaluation).decision)}</td><td><button class="link-button" data-round="${roundIndex}" data-proposal="${candidateIndex}">对比详情 →</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">本轮未生成候选。</p>'}</div></section>`).join("") || empty("没有已完成的轮次", "可在下方查看预算、检查点与循环的原始状态。")}
-    <section class="panel section-gap"><div class="panel-head"><h2>循环记录</h2></div><div class="panel-body">${details("预算与使用情况", { budget: payload.budget, usage: payload.usage })}${details("原始数据", payload)}</div></section>`;
-}
-
-function renderAudit(context) {
-  const payload = context.payload, findings = array(payload.findings), tests = object(payload.tests);
-  const statusCounts = new Map(), riskCounts = new Map();
-  for (const finding of findings) {
-    const status = String(finding.status || "unknown");
-    const risk = String(finding.risk || "unknown");
-    statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
-    riskCounts.set(risk, (riskCounts.get(risk) || 0) + 1);
-  }
-  const statusColor = (status) => status === "clear_out_of_scope" ? "var(--chart-bad)"
-    : status === "suspected_out_of_scope" ? "var(--chart-warning)"
-      : status === "no_obvious_issue" ? "var(--chart-good)" : "var(--silver)";
-  const riskColor = (risk) => risk === "high" ? "var(--chart-bad)"
-    : risk === "medium" ? "var(--chart-warning)" : "var(--chart-good)";
-  const statusItems = [...statusCounts].map(([status, value]) => ({
-    label: labels[status] || status, value, color: statusColor(status)
-  })).sort((left, right) => right.value - left.value);
-  const riskItems = [...riskCounts].map(([risk, value]) => ({
-    label: labels[risk] || risk, value, color: riskColor(risk)
-  })).sort((left, right) => right.value - left.value);
-  return `${detailHeader(context)}<div class="stats">${stat("变更文件", integer(array(payload.changed_files).length), "本次审计覆盖的文件")}${stat("审计发现", integer(findings.length), "按规则与模型证据整理")}${stat("新增 / 删除", `${integer(payload.additions)} / ${integer(payload.deletions)}`, "Git Diff 行数")}${stat("相关测试", labels[tests.status] || tests.status || "未运行", "测试结论与范围结论分别展示")}</div>
-    <div class="chart-grid">
-      <section class="panel"><div class="panel-head"><h2>发现状态分布</h2><span class="muted">按结论计数</span></div><div class="panel-body">${AssayCharts.barChart({ items: statusItems, format: "number", label: "审计发现状态分布", empty: "没有审计发现。" })}</div></section>
-      <section class="panel"><div class="panel-head"><h2>风险分布</h2><span class="muted">按风险等级计数</span></div><div class="panel-body">${AssayCharts.barChart({ items: riskItems, format: "number", label: "审计发现风险分布", empty: "没有风险数据。" })}</div></section>
-    </div>
-    <section class="panel"><div class="panel-head"><h2>任务与验收标准</h2></div><div class="panel-body"><p>${escape(payload.requirement || "未提供任务说明")}</p><ul class="evidence">${array(payload.acceptance_criteria).map((item) => `<li>${escape(item)}</li>`).join("")}</ul></div></section>
-    <section class="panel section-gap"><div class="panel-head"><h2>范围发现</h2><span class="muted">保留文件、行号与 Diff 侧别</span></div>${findings.map((finding, index) => `<article class="finding"><div class="finding-top">${badge(finding.status)}${badge(finding.risk)}<code>${escape(finding.path)}:${escape(finding.line ?? "?")} (${escape(finding.line_side || "target")})</code>${Number.isInteger(finding.line) && finding.line > 0 ? `<button class="link-button" data-finding="${index}">定位代码行 →</button>` : ""}</div><p>${escape(finding.reason)}</p>${details("证据", finding.evidence)}</article>`).join("") || empty("没有记录范围发现")}</section>
-    <section class="panel section-gap"><div class="panel-head"><h2>代码差异</h2><div class="trace-tools"><button class="button secondary" data-load-patch>加载代码差异</button><label class="patch-upload button secondary">选择 diff.patch<input id="audit-patch" type="file" accept=".patch,.diff,text/plain" aria-label="选择审计补丁"></label></div></div><div id="audit-diff" class="panel-body"></div></section>
-    <section class="panel section-gap"><div class="panel-head"><h2>审计记录</h2></div><div class="panel-body">${details("测试结果", tests)}${details("模型发现的校验与处置", payload.model_finding_trace)}${details("原始数据", payload)}</div></section>`;
-}
-
-function renderAuditPatch(context) {
-  const container = $("audit-diff");
-  if (!container) return;
-  if (!context.patch) {
-    container.innerHTML = `<p class="muted">${escape(context.patchError || "加载报告旁的 diff.patch，或选择本地补丁。将核对报告记录的 SHA-256。")}</p>`;
-    return;
-  }
-  const patch = context.patch, parsed = context.parsedPatch || (context.parsedPatch = AssayUI.parseDiff(patch.text));
-  const split = context.diffMode === "split";
-  container.innerHTML = `<div class="diff-toolbar">${badge(patch.verified ? "passed" : "warning")}<span class="muted">${patch.verified ? "补丁与报告校验一致" : "报告未记录校验值，仅供浏览"}</span><div class="button-group"><button class="button secondary" data-diff-mode="unified" aria-pressed="${!split}">统一视图</button><button class="button secondary" data-diff-mode="split" aria-pressed="${split}">分屏视图</button></div></div>
-    ${parsed.truncated ? '<p class="warnings">页面最多展示 5,000 行、200 个文件；完整内容请查看原始 diff.patch。</p>' : ""}
-    ${parsed.files.map((file) => `<section class="diff-file" data-old-path="${escape(file.oldPath)}" data-new-path="${escape(file.newPath)}"><h3>${escape(file.newPath || file.oldPath || "未命名文件")}</h3>${file.binary ? '<p class="muted diff-meta">二进制变更，仅显示补丁元信息。</p>' : ""}<div class="table-wrap"><table class="diff-table ${split ? "split" : "unified"}" aria-label="${escape(file.newPath || file.oldPath || "文件")} 的代码差异"><thead><tr>${split ? '<th>旧行</th><th>修改前</th><th>新行</th><th>修改后</th>' : '<th>旧行</th><th>新行</th><th>变更</th>'}</tr></thead><tbody>${file.rows.map((row) => {
-      if (["hunk", "meta"].includes(row.type)) return `<tr class="diff-meta"><td colspan="${split ? 4 : 3}">${escape(row.text)}</td></tr>`;
-      const attributes = `${row.oldLine == null ? "" : `data-old-line="${row.oldLine}"`} ${row.newLine == null ? "" : `data-new-line="${row.newLine}"`}`;
-      return `<tr class="diff-row ${row.type}" ${attributes} tabindex="-1">${split ? `<td class="line-number">${row.oldLine ?? ""}</td><td class="diff-code ${row.type === "addition" ? "diff-blank" : ""}">${row.type === "addition" ? "" : escape(row.text)}</td><td class="line-number">${row.newLine ?? ""}</td><td class="diff-code ${row.type === "deletion" ? "diff-blank" : ""}">${row.type === "deletion" ? "" : escape(row.text)}</td>` : `<td class="line-number">${row.oldLine ?? ""}</td><td class="line-number">${row.newLine ?? ""}</td><td class="diff-code"><span class="diff-sign">${row.type === "addition" ? "+" : row.type === "deletion" ? "−" : " "}</span>${escape(row.text)}</td>`}</tr>`;
-    }).join("")}</tbody></table></div></section>`).join("") || '<p class="muted">补丁为空，或没有可展示的 Git 差异。</p>'}`;
-}
-
-async function loadAuditPatch(context) {
-  if (context.patch) return true;
-  if (context.patchLoading) return false;
-  if (!context.item.id || context.item.id.startsWith("import-")) { toast("请使用“选择 diff.patch”为导入的报告附上补丁。"); return false; }
-  context.patchLoading = true;
-  $("audit-diff").innerHTML = '<p class="muted">正在读取并核对补丁…</p>';
-  try {
-    context.patch = await request(`/api/audit-patch/${encodeURIComponent(context.item.id)}`);
-    if (current() === context) renderAuditPatch(context);
-    return true;
-  } catch (error) {
-    context.patchError = `补丁无法读取：${error.message}`;
-    if (current() === context) renderAuditPatch(context);
-    return false;
-  } finally { context.patchLoading = false; }
-}
-
-async function locateFinding(index) {
-  const context = current(), finding = array(context.payload.findings)[index];
-  if (!finding || !await loadAuditPatch(context) || current() !== context) return;
-  const file = [...document.querySelectorAll(".diff-file")].find((element) => element.dataset.oldPath === finding.path || element.dataset.newPath === finding.path);
-  const key = finding.line_side === "base" ? "oldLine" : "newLine";
-  const row = file && [...file.querySelectorAll(".diff-row")].find((element) => Number(element.dataset[key]) === finding.line);
-  if (!row) { toast("该文件或行不在补丁可见上下文内；请查看完整 diff.patch。"); return; }
-  document.querySelectorAll(".diff-row.highlighted").forEach((element) => element.classList.remove("highlighted"));
-  row.classList.add("highlighted"); row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center", behavior: scrollMotion() });
-}
-
 function renderRelease(context) {
   const payload = context.payload;
   const view = AssayModel.releaseView(payload);
@@ -1192,10 +1112,9 @@ function render(pushLocation = false) {
     syncLocation(pushLocation); restoreFocus(token);
     return;
   }
-  const renderers = { run: renderRun, compare: renderCompare, evolution: renderEvolution, auto: renderAuto, audit: renderAudit, release: renderRelease };
+  const renderers = { run: renderRun, compare: renderCompare, evolution: renderEvolution, release: renderRelease };
   view.innerHTML = renderers[context.item.kind](context);
   if (context.item.kind === "run" && state.tab === "cases") renderCaseRows();
-  if (context.item.kind === "audit") renderAuditPatch(context);
   if (context.item.kind === "run" && state.tab === "cases") mountSplit();
   enterPage(sectionChanged);
   syncLocation(pushLocation); restoreFocus(token);
@@ -1241,8 +1160,6 @@ function inlineReport(kind, payload, trail) {
 function importedKind(payload) {
   if (payload.run_id && Array.isArray(payload.results)) return "run";
   if (payload.experiment_id && payload.comparisons) return "evolution";
-  if (payload.loop_id && Array.isArray(payload.rounds)) return "auto";
-  if (payload.conclusion && Array.isArray(payload.findings)) return "audit";
   if (payload.release_id && Array.isArray(payload.stages)) return "release";
   return null;
 }
@@ -1255,7 +1172,7 @@ $("file-input").addEventListener("change", async (event) => {
       const payload = JSON.parse(await file.text()), kind = importedKind(payload);
       if (!kind) throw new Error("不支持的报告结构");
       const item = { id: `import-${Date.now()}-${state.imports.length}`, kind, payload, path: `导入 / ${file.name}`,
-        name: payload.run_id || payload.experiment_id || payload.loop_id || payload.release_id || payload.requirement || file.name,
+        name: payload.run_id || payload.experiment_id || payload.release_id || file.name,
         modified_at: new Date(file.lastModified).toISOString(), status: payload.decision || payload.conclusion || payload.status,
         case_count: payload.case_count, hard_failures: payload.hard_failures, soft_warnings: payload.soft_warnings, suite: payload.suite,
         current_version: payload.current_version };
@@ -1311,10 +1228,7 @@ document.addEventListener("click", async (event) => {
     const result = array(current().payload.results)[state.caseIndex];
     try { await navigator.clipboard.writeText(JSON.stringify(array(object(result.trace).events)[Number(target.dataset.copyEvent)], null, 2)); toast("步骤 JSON 已复制。"); }
     catch { toast("复制失败，请手动选择原始数据复制。"); }
-  } else if (target.hasAttribute("data-load-patch")) await loadAuditPatch(current());
-  else if (target.dataset.diffMode) { current().diffMode = target.dataset.diffMode; renderAuditPatch(current()); }
-  else if (target.dataset.finding !== undefined) await locateFinding(Number(target.dataset.finding));
-  else if (target.hasAttribute("data-queue-example")) await submitQueue(true);
+  } else if (target.hasAttribute("data-queue-example")) await submitQueue(true);
   else if (target.hasAttribute("data-queue-submit")) await submitQueue(false);
   else if (target.hasAttribute("data-queue-refresh")) await refreshQueue();
   else if (target.dataset.jobCancel) await cancelQueueJob(target.dataset.jobCancel);
@@ -1334,8 +1248,6 @@ document.addEventListener("click", async (event) => {
   } else if (target.dataset.casePage) { state.casePage += Number(target.dataset.casePage); renderCaseRows(); syncLocation(); }
   else if (target.dataset.runSide) {
     inlineReport("run", object(current().payload[`${target.dataset.runSide}_runs`])[target.dataset.role], `run:${target.dataset.runSide}:${target.dataset.role}`);
-  } else if (target.dataset.proposal !== undefined) {
-    inlineReport("evolution", array(object(array(current().payload.rounds)[Number(target.dataset.round)]).candidates)[Number(target.dataset.proposal)]?.evaluation, `proposal:${target.dataset.round}:${target.dataset.proposal}`);
   } else if (target.dataset.stage !== undefined) inlineReport("run", array(current().payload.stages)[Number(target.dataset.stage)], `stage:${target.dataset.stage}`);
   else if (target.hasAttribute("data-download") && current()) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(current().payload, null, 2)], { type: "application/json" }));
@@ -1352,21 +1264,7 @@ document.addEventListener("input", (event) => {
 document.addEventListener("change", async (event) => {
   if (event.target.id === "theme-select") AssayTheme.set(event.target.value);
   else if (event.target.id === "case-filter") { state.caseFilter = event.target.value; state.casePage = 0; renderCaseRows(); syncLocation(); }
-  else if (event.target.id === "audit-patch") {
-    const context = current(), file = event.target.files[0];
-    if (!file) return;
-    try {
-      if (file.size > 8 * 1024 * 1024) throw new Error("补丁超过 8 MiB 查看上限。");
-      const bytes = await file.arrayBuffer(), digest = await crypto.subtle.digest("SHA-256", bytes);
-      const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-      const expected = context.payload.diff_sha256;
-      if (expected != null && String(expected).toLowerCase() !== hash) throw new Error("补丁 SHA-256 与审计报告不一致。");
-      context.patch = { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), verified: expected != null };
-      context.parsedPatch = null;
-      if (current() === context) renderAuditPatch(context);
-    } catch (error) { toast(error.message); }
-    event.target.value = "";
-  } else if (event.target.id === "setup-mode") {
+  else if (event.target.id === "setup-mode") {
     setup.fileRequest++;
     setup.mode = event.target.value; setup.adapterClass = "";
     setup.adapter = setup.mode === "example" ? "io.assay.examples.EchoAdapter" : setup.mode === "http" ? "my-agent.http.json" : "";
