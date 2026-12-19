@@ -61,28 +61,6 @@ test("HTTP setup generates declarative config without accepting a literal API ke
   assert.equal(ui.setupCommands({ ...config, adapter: "adapter.jar" }).run, "");
 });
 
-test("Diff parser preserves files, hunk line numbers, header-like code and missing newlines", () => {
-  const patch = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -7,2 +7,2 @@\n--- header-like code\n+new\n same\n\\ No newline at end of file\ndiff --git a/b.txt b/b.txt\nnew file mode 100644\n--- /dev/null\n+++ b/b.txt\n@@ -0,0 +1 @@\n+<script>literal</script>\n';
-  const parsed = ui.parseDiff(patch);
-  assert.equal(parsed.files.length, 2);
-  assert.deepEqual(parsed.files[0].rows.filter((row) => row.oldLine || row.newLine), [
-    { type: "deletion", text: "-- header-like code", oldLine: 7 },
-    { type: "addition", text: "new", newLine: 7 },
-    { type: "context", text: "same", oldLine: 8, newLine: 8 }
-  ]);
-  assert.equal(parsed.files[1].oldPath, null);
-  assert.equal(parsed.files[1].rows.at(-1).newLine, 1);
-  assert.equal(ui.parseDiff(patch, 2).truncated, true);
-});
-
-test("Diff parser handles renamed, binary, spaced and Git octal UTF-8 paths", () => {
-  const parsed = ui.parseDiff('diff --git a/old name b/new name\nsimilarity index 100%\nrename from old name\nrename to new name\ndiff --git "a/\\344\\270\\255.txt" "b/\\344\\270\\255.txt"\nBinary files differ\n');
-  assert.equal(parsed.files[0].oldPath, "old name");
-  assert.equal(parsed.files[0].newPath, "new name");
-  assert.equal(parsed.files[1].newPath, "中.txt");
-  assert.equal(parsed.files[1].binary, true);
-});
-
 test("Split widths preserve both panel minimums and ignore corrupt preferences", () => {
   assert.equal(ui.splitRatio(0, 1000), 0.26);
   assert.ok(Math.abs((1 - ui.splitRatio(1, 1000)) * 1000 - 14 - 300) < 1e-10);
@@ -325,6 +303,21 @@ test("Overview view model separates passed, warned and failed runs", () => {
   assert.equal(view.trend.buckets.length, 7);
 });
 
+test("Run view model exposes quantified run metrics without inventing values", () => {
+  const view = model.runView({
+    run_id: "r-metrics", status: "passed", case_count: 1, hard_failures: 0, soft_warnings: 0,
+    results: [{ hard_pass: true, case: { case_id: "C1", scenario: "smoke" }, trace: { events: [] }, checks: [] }],
+    run_metrics: {
+      outcome: { hard_pass_rate: 1, execution_errors: 0 },
+      behavior: { latency_ms: { samples: 1, case_count: 1, mean: 12 }, tool_errors: 0 },
+      efficiency: { total_tokens: { samples: 0, case_count: 1, mean: null } }
+    }
+  });
+  assert.equal(view.runMetrics.behavior.latency_ms.mean, 12);
+  assert.equal(view.runMetrics.efficiency.total_tokens.mean, null);
+  assert.equal(model.runView({ run_id: "old" }).runMetrics && Object.keys(model.runView({ run_id: "old" }).runMetrics).length, 0);
+});
+
 test("Compare view model extracts transitions, scenario slices and critical regressions", () => {
   const view = model.compareView({
     gate: { status: "BLOCK", violations: [{ rule: "max_regressions", message: "too many" }] },
@@ -345,34 +338,6 @@ test("Compare view model extracts transitions, scenario slices and critical regr
     [["回归", 1], ["稳定通过", 3]]);
   assert.equal(view.scenarios[0].name, "routing");
   assert.equal(view.rules[0].name, "route");
-});
-
-test("Auto view model aggregates decisions and best candidate pass rates", () => {
-  const view = model.autoView({
-    status: "no_acceptable_candidate",
-    current_version: 1,
-    usage: { evolver_calls: 2 },
-    rounds: [
-      { round: 1, candidates: [
-        { evaluation: { decision: "rollback", comparisons: { improvement: {
-          baseline: { hard_pass_rate: 0 }, candidate: { hard_pass_rate: 1 } } } } },
-        { evaluation: { decision: "reject", comparisons: { improvement: {
-          baseline: { hard_pass_rate: 0 }, candidate: { hard_pass_rate: 0.5 } } } } }
-      ] },
-      { round: 2, candidates: [
-        { evaluation: { decision: "accept", comparisons: { improvement: {
-          baseline: { hard_pass_rate: 0.5 }, candidate: { hard_pass_rate: 1 } } } } }
-      ] }
-    ]
-  });
-  assert.equal(view.rounds, 2);
-  assert.equal(view.candidates, 3);
-  assert.deepEqual(view.decisions, { accept: 1, reject: 1, rollback: 1 });
-  assert.deepEqual(view.roundDecisions.map((row) => [row.label, row.counts.accept,
-    row.counts.reject, row.counts.rollback]), [["第 1 轮", 0, 1, 1], ["第 2 轮", 1, 0, 0]]);
-  assert.deepEqual(view.roundPassRates.map((row) => [row.label, row.baseline, row.candidate]),
-    [["第 1 轮", 0, 1], ["第 2 轮", 0.5, 1]]);
-  assert.equal(view.usage.evolver_calls, 2);
 });
 
 test("Release view model computes pass rates and preserves unrun stages", () => {

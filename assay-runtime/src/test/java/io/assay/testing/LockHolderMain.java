@@ -1,7 +1,6 @@
 package io.assay.testing;
 
 import io.assay.store.file.ResultStore;
-import io.assay.workspace.TextArtifactWorkspace;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -28,12 +27,6 @@ public final class LockHolderMain {
 
         await(startFile);
         switch (mode) {
-            case "workspace-lock" -> {
-                try (AutoCloseable lock = new TextArtifactWorkspace(target).lockLoop("cross-process-loop")) {
-                    Files.writeString(readyFile, "ready");
-                    await(releaseFile);
-                }
-            }
             case "run-lock" -> {
                 try (ResultStore store = new ResultStore(target);
                         ResultStore.Handle lock = store.lockRun("shared-run")) {

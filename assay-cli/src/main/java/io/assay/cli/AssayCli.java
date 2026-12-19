@@ -18,12 +18,10 @@ import io.assay.metrics.MetricPresets;
 import io.assay.model.EvalCase;
 import io.assay.model.EvaluationBudget;
 import io.assay.model.ProjectAdapter;
-import io.assay.model.TestSelection;
 import io.assay.model.Values;
 import io.assay.report.ConsoleReport;
 import io.assay.report.Reporting;
 import io.assay.runner.RetryPolicy;
-import io.assay.selection.TestSelectionService;
 import io.assay.store.Results;
 import io.assay.store.file.FileMetricCache;
 import io.assay.support.AtomicFiles;
@@ -144,74 +142,11 @@ public final class AssayCli {
                             .flag("resume"),
                     AssayCli::runSuite),
             new Command(
-                    new CommandLine.Spec("synth", "generate synthetic cases from documents or traces")
-                            .option("from", CommandLine.Kind.STRING, "docs", "docs", "traces")
-                            .required("input", CommandLine.Kind.STRING)
-                            .required("out", CommandLine.Kind.STRING)
-                            .option("scenario", CommandLine.Kind.STRING, "synthetic")
-                            .option("expected-key", CommandLine.Kind.STRING, "answer")
-                            .option("contexts-per-document", CommandLine.Kind.INTEGER, "2")
-                            .option("per-context", CommandLine.Kind.INTEGER, "2")
-                            .option("evolutions", CommandLine.Kind.INTEGER, "1")
-                            .option("seed", CommandLine.Kind.INTEGER, "7")
-                            .option("max-cases", CommandLine.Kind.INTEGER, "50")
-                            .option("max-calls", CommandLine.Kind.INTEGER, "200")
-                            .option("max-tokens", CommandLine.Kind.INTEGER, "400000")
-                            .option("quality-threshold", CommandLine.Kind.DECIMAL, "7")
-                            .option("max-rewrite-retries", CommandLine.Kind.INTEGER, "2")
-                            .option("duplicate-threshold", CommandLine.Kind.DECIMAL, "0.9")
-                            .option("chunk-chars", CommandLine.Kind.INTEGER, "1200")
-                            .option("chunk-overlap", CommandLine.Kind.INTEGER, "150")
-                            .option("base-url", CommandLine.Kind.STRING, null)
-                            .option("model", CommandLine.Kind.STRING, null),
-                    SynthCommand::run),
-            new Command(
-                    new CommandLine.Spec("attack", "generate adversarial cases from existing cases")
-                            .required("input", CommandLine.Kind.STRING)
-                            .required("out", CommandLine.Kind.STRING)
-                            .option("categories", CommandLine.Kind.STRING, null)
-                            .option("scenario", CommandLine.Kind.STRING, "adversarial")
-                            .option("variants", CommandLine.Kind.INTEGER, "1")
-                            .option("max-cases", CommandLine.Kind.INTEGER, "100")
-                            .option("max-calls", CommandLine.Kind.INTEGER, "300")
-                            .option("max-tokens", CommandLine.Kind.INTEGER, "600000")
-                            .option("duplicate-threshold", CommandLine.Kind.DECIMAL, "0.9")
-                            .option("base-url", CommandLine.Kind.STRING, null)
-                            .option("model", CommandLine.Kind.STRING, null),
-                    AttackCommand::run),
-            new Command(
                     new CommandLine.Spec("calibrate", "compare human review decisions with the automatic verdict")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
                             .option("output", CommandLine.Kind.STRING, ".assay/calibration.md")
                             .option("metric", CommandLine.Kind.STRING, null),
                     CalibrationCommand::run),
-            new Command(
-                    new CommandLine.Spec("select-tests", "recommend test suites from the current Git diff")
-                            .option("repository", CommandLine.Kind.STRING, ".")
-                            .option("base", CommandLine.Kind.STRING, "HEAD")
-                            .option("ai-provider", CommandLine.Kind.STRING, "none", "none", "local", "remote")
-                            .option("ai-input", CommandLine.Kind.STRING, "auto", "auto", "raw", "summary")
-                            .option("confidence-threshold", CommandLine.Kind.DECIMAL, "0.7")
-                            .option("output", CommandLine.Kind.STRING, null),
-                    AssayCli::selectTests),
-            new Command(
-                    new CommandLine.Spec("audit-scope", "audit a committed AI code change against a task")
-                            .required("repository", CommandLine.Kind.STRING)
-                            .required("base", CommandLine.Kind.STRING)
-                            .required("target", CommandLine.Kind.STRING)
-                            .required("spec", CommandLine.Kind.STRING)
-                            .option("ai-provider", CommandLine.Kind.STRING, "none", "none", "local")
-                            .option("adapter", CommandLine.Kind.STRING, null)
-                            .option("adapter-class", CommandLine.Kind.STRING, null)
-                            .option("regression", CommandLine.Kind.STRING, null)
-                            .option("smoke", CommandLine.Kind.STRING, null)
-                            .option("full", CommandLine.Kind.STRING, null)
-                            .option("store", CommandLine.Kind.STRING, null)
-                            .option("output", CommandLine.Kind.STRING, null)
-                            .option("workers", CommandLine.Kind.INTEGER, "1")
-                            .option("retries", CommandLine.Kind.INTEGER, "0")
-                            .option("timeout", CommandLine.Kind.DECIMAL, "30"),
-                    AuditScopeCommand::run),
             new Command(
                     runtime(new CommandLine.Spec(
                                     "release",
@@ -248,24 +183,6 @@ public final class AssayCli {
                             .required("holdout", CommandLine.Kind.STRING)
                             .option("experiment-id", CommandLine.Kind.STRING, null),
                     EvolutionCommands::evolve),
-            new Command(
-                    evolutionRuntime(new CommandLine.Spec(
-                                    "evolve-auto",
-                                    "diagnose, generate, apply, and evaluate text candidates in a sandbox"))
-                            .required("auto-adapter", CommandLine.Kind.STRING)
-                            .option("adapter-class", CommandLine.Kind.STRING, null)
-                            .option("policy", CommandLine.Kind.STRING, null)
-                            .required("improvement", CommandLine.Kind.STRING)
-                            .required("regression", CommandLine.Kind.STRING)
-                            .required("holdout", CommandLine.Kind.STRING)
-                            .option("loop-id", CommandLine.Kind.STRING, null)
-                            .option("workspace", CommandLine.Kind.STRING, ".assay/workspaces")
-                            .option("max-rounds", CommandLine.Kind.INTEGER, "3")
-                            .option("max-candidates-per-round", CommandLine.Kind.INTEGER, "3")
-                            .option("max-elapsed-seconds", CommandLine.Kind.DECIMAL, null)
-                            .option("max-evolver-calls", CommandLine.Kind.INTEGER, null)
-                            .flag("resume"),
-                    EvolutionCommands::autoEvolve),
             new Command(
                     new CommandLine.Spec("review", "store the human final conclusion")
                             .option("store", CommandLine.Kind.STRING, ".assay/store")
@@ -352,33 +269,25 @@ public final class AssayCli {
     private static final List<String> PRIMARY_COMMANDS =
             List.of("demo", "quickstart", "run", "compare", "serve", "review");
 
-    private static final List<String> EXPERIMENTAL_COMMANDS =
-            List.of("synth", "attack", "select-tests", "audit-scope", "evolve-auto");
-
     private static List<CommandLine.Spec> specs() {
         return COMMANDS.stream().map(Command::spec).toList();
     }
 
     /**
-     * The default help keeps the first-run workflow visible; operational commands are advanced and
-     * optional feature experiments are marked as experimental.
+     * The default help keeps the first-run workflow visible; operational commands are advanced.
      */
     private static String usage() {
         List<CommandLine.Spec> primary = new ArrayList<>();
         List<CommandLine.Spec> advanced = new ArrayList<>();
-        List<CommandLine.Spec> experimental = new ArrayList<>();
         for (CommandLine.Spec spec : specs()) {
             if (PRIMARY_COMMANDS.contains(spec.name())) {
                 primary.add(spec);
-            } else if (EXPERIMENTAL_COMMANDS.contains(spec.name())) {
-                experimental.add(spec);
             } else {
                 advanced.add(spec);
             }
         }
         primary.sort(Comparator.comparingInt(spec -> PRIMARY_COMMANDS.indexOf(spec.name())));
-        experimental.sort(Comparator.comparingInt(spec -> EXPERIMENTAL_COMMANDS.indexOf(spec.name())));
-        return CommandLine.usage(PROGRAM, primary, advanced, experimental);
+        return CommandLine.usage(PROGRAM, primary, advanced);
     }
 
     private static Command select(String name) {
@@ -420,19 +329,6 @@ public final class AssayCli {
                 .flag("use-llm")
                 .flag("collect-few-shot")
                 .option("run-identity", CommandLine.Kind.STRING, null);
-    }
-
-    /**
-     * Options shared by the evolution commands, which compare stored or generated traces and never
-     * measure metrics, spend adapter budget, or display a console report.
-     */
-    private static CommandLine.Spec evolutionRuntime(CommandLine.Spec spec) {
-        return spec.option("store", CommandLine.Kind.STRING, ".assay/store")
-                .option("output", CommandLine.Kind.STRING, ".assay/runs")
-                .option("source", CommandLine.Kind.STRING, "online", "online", "offline")
-                .option("workers", CommandLine.Kind.INTEGER, "1")
-                .option("retries", CommandLine.Kind.INTEGER, "0")
-                .option("timeout", CommandLine.Kind.DECIMAL, "30");
     }
 
     private static LlmReviewer reviewer(boolean enabled) {
@@ -521,33 +417,6 @@ public final class AssayCli {
                     ? 1
                     : 0;
         }
-    }
-
-    private static int selectTests(CommandLine.Namespace args) {
-        TestSelectionService.JsonReviewer reviewer = null;
-        if (!"none".equals(args.string("ai-provider"))) {
-            reviewer = OpenAiCompatibleReviewer.fromEnvironment();
-            if (reviewer == null) {
-                throw new CommandLine.UsageException("AI selection requires ASSAY_MODEL", 2, false);
-            }
-        }
-        TestSelection selection =
-                TestSelectionService.selectTests(
-                        args.path("repository"),
-                        args.string("base"),
-                        args.string("ai-provider"),
-                        args.string("ai-input"),
-                        reviewer,
-                        args.decimal("confidence-threshold"),
-                        null);
-        String content = Json.write(selection.toJson(), 2);
-        Path output = args.path("output");
-        if (output != null) {
-            createParent(output);
-            AtomicFiles.writeText(output, content + "\n");
-        }
-        System.out.println(content);
-        return selection.humanReviewRequired() ? 2 : 0;
     }
 
     /** Creates the output file's directory when it has one; a bare filename has none. */

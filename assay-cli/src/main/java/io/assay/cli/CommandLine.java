@@ -259,23 +259,8 @@ public final class CommandLine {
         }
     }
 
-    /** The top-level usage banner, listing the available subcommands. */
-    public static String usage(String program, List<Spec> commands) {
-        StringBuilder builder = new StringBuilder();
-        builder.append("usage: ").append(program).append(" <command> [options]\n\n");
-        builder.append("commands:\n");
-        appendCommands(builder, commands);
-        return builder.toString();
-    }
-
     /** Usage split into the everyday commands and the less common advanced ones. */
     public static String usage(String program, List<Spec> commands, List<Spec> advanced) {
-        return usage(program, commands, advanced, List.of());
-    }
-
-    /** Usage split into core, advanced, and experimental commands. */
-    public static String usage(
-            String program, List<Spec> commands, List<Spec> advanced, List<Spec> experimental) {
         StringBuilder builder = new StringBuilder();
         builder.append("usage: ").append(program).append(" <command> [options]\n\n");
         builder.append("commands:\n");
@@ -283,10 +268,6 @@ public final class CommandLine {
         if (!advanced.isEmpty()) {
             builder.append("\nadvanced commands:\n");
             appendCommands(builder, advanced);
-        }
-        if (!experimental.isEmpty()) {
-            builder.append("\nexperimental commands (optional; not part of the core flow):\n");
-            appendCommands(builder, experimental);
         }
         builder.append("\nCore flow: ").append(program).append(" demo -> ").append(program)
                 .append(" quickstart -> ").append(program).append(" run -> ").append(program)

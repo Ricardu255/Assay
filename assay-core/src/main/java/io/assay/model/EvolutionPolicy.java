@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Gate configuration shared by {@code evolve} and {@code evolve-auto}. */
+/** Gate configuration for {@code evolve} and the comparison policy model. */
 public record EvolutionPolicy(
         boolean requireRegressionPass,
         boolean requireHoldoutPass,

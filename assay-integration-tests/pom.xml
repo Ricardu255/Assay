@@ -62,10 +62,6 @@
     </dependency>
     <dependency>
       <groupId>io.assay</groupId>
-      <artifactId>assay-synth</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.assay</groupId>
       <artifactId>assay-examples</artifactId>
     </dependency>
     <dependency>

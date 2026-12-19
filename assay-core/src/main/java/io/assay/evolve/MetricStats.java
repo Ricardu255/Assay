@@ -4,6 +4,7 @@ import io.assay.model.MetricObjective;
 import io.assay.model.Values;
 import io.assay.report.MetricSummary;
 import io.assay.report.RuleStats;
+import io.assay.report.RunMetrics;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -173,49 +174,9 @@ public final class MetricStats {
         return result;
     }
 
-    /** Reads one numeric metric out of a normalized trace, or null when the trace does not carry it. */
+    /** Reads one numeric metric out of a normalized trace; the extractor is shared with run reports. */
     static Double traceMetric(Map<String, Object> trace, String metric) {
-        Map<String, Object> fields = Values.asMap(trace.get("fields"));
-        Map<String, String> aliases = Map.of(
-                "model_calls", "llm_call_count", "llm_calls", "llm_call_count", "tokens", "total_tokens");
-        String fieldName = aliases.getOrDefault(metric, metric);
-        Object value = fields.get(fieldName);
-        if (fields.containsKey(fieldName)) {
-            return value instanceof Number number && Double.isFinite(number.doubleValue())
-                    ? number.doubleValue()
-                    : null;
-        }
-        if (!(trace.get("events") instanceof List<?>)) {
-            return null;
-        }
-        List<Object> events = Values.asList(trace.get("events"));
-        if (List.of("latency_ms", "duration_ms").contains(metric)) {
-            double total = 0;
-            for (Object rawEvent : events) {
-                Object duration = Values.asMap(rawEvent).get("duration_ms");
-                if (!(duration instanceof Number number) || !Double.isFinite(number.doubleValue())) {
-                    return null;
-                }
-                total += number.doubleValue();
-            }
-            return Double.isFinite(total) ? total : null;
-        }
-        if ("steps".equals(metric)) {
-            return (double) events.size();
-        }
-        if (List.of("model_calls", "llm_calls").contains(metric)) {
-            int total = 0;
-            for (Object rawEvent : events) {
-                String spanType = String.valueOf(
-                        Values.asMap(Values.asMap(rawEvent).get("fields"))
-                                .getOrDefault("span_type", ""));
-                if (List.of("generation", "response").contains(spanType)) {
-                    total++;
-                }
-            }
-            return (double) total;
-        }
-        return null;
+        return RunMetrics.traceMetric(trace, metric);
     }
 
     private static List<Double> objectiveSamples(Map<String, Object> summary, MetricObjective objective) {
@@ -313,19 +274,7 @@ public final class MetricStats {
     }
 
     static Double aggregate(List<Double> values, String aggregation) {
-        if (values.isEmpty()) {
-            return null;
-        }
-        double result = switch (aggregation) {
-            case "sum" -> values.stream().mapToDouble(Double::doubleValue).sum();
-            case "min" -> values.stream().mapToDouble(Double::doubleValue).min().orElse(0);
-            case "max" -> values.stream().mapToDouble(Double::doubleValue).max().orElse(0);
-            case "p50" -> percentile(values, 0.50);
-            case "p95" -> percentile(values, 0.95);
-            case "p99" -> percentile(values, 0.99);
-            default -> values.stream().mapToDouble(Double::doubleValue).average().orElse(0);
-        };
-        return Double.isFinite(result) ? result : null;
+        return RunMetrics.aggregate(values, aggregation);
     }
 
     /**
@@ -333,21 +282,6 @@ public final class MetricStats {
      * index error. The sample count is reported separately through metric coverage.
      */
     static Double percentile(List<Double> values, double fraction) {
-        if (values.isEmpty()) {
-            return null;
-        }
-        List<Double> sorted = new ArrayList<>(values);
-        sorted.sort(Double::compareTo);
-        if (sorted.size() == 1) {
-            return sorted.get(0);
-        }
-        double rank = fraction * (sorted.size() - 1);
-        int lower = (int) Math.floor(rank);
-        int upper = (int) Math.ceil(rank);
-        if (lower == upper) {
-            return sorted.get(lower);
-        }
-        double value = sorted.get(lower) * (1 - (rank - lower)) + sorted.get(upper) * (rank - lower);
-        return Double.isFinite(value) ? value : null;
+        return RunMetrics.percentile(values, fraction);
     }
 }

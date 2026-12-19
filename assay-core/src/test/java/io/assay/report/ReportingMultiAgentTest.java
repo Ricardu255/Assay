@@ -1,5 +1,6 @@
 package io.assay.report;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.assay.json.Json;
@@ -59,5 +60,39 @@ class ReportingMultiAgentTest {
         String reportMarkdown = Files.readString(outputDir.resolve("report.md"));
         assertTrue(reportMarkdown.contains("## Multi-agent metrics"), reportMarkdown);
         assertTrue(reportMarkdown.contains("handoffs: 1"), reportMarkdown);
+    }
+
+    @Test
+    void alsoReadsCountersAttachedUnderTraceFields(@TempDir Path outputDir) throws Exception {
+        Map<String, Object> trace = new LinkedHashMap<>();
+        trace.put("target_type", "agent");
+        trace.put("target_id", "agentscope");
+        trace.put("fields", Map.of("metrics", Map.of(
+                "steps", 4, "model_calls", 2, "tool_calls", 1, "handoffs", 1,
+                "denied_tools", 0, "max_repeated_step", 1, "agents", List.of("planner"))));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("case", Map.of("case_id", "CASE-2", "scenario", "multi-agent"));
+        result.put("hard_pass", true);
+        result.put("soft_warning_count", 0);
+        result.put("checks", List.of());
+        result.put("trace", trace);
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("run_id", "run-2");
+        summary.put("suite", "smoke");
+        summary.put("source", "test");
+        summary.put("status", "passed");
+        summary.put("case_count", 1);
+        summary.put("hard_failures", 0);
+        summary.put("soft_warnings", 0);
+        summary.put("results", List.of(result));
+
+        Reporting.writeRunArtifacts(summary, outputDir);
+
+        Map<String, Object> results =
+                Json.parseObject(Files.readString(outputDir.resolve("results.json")));
+        assertTrue(results.containsKey("multi_agent"));
+        assertEquals(1, ((Number) ((Map<?, ?>) results.get("multi_agent")).get("tool_calls")).intValue());
     }
 }

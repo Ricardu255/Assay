@@ -89,15 +89,6 @@ jobs:
             --store .assay/store \
             --output .assay/runs \
             --experiment-id ci-evolution
-          java -jar app/target/assay.jar evolve-auto \
-            --auto-adapter io.assay.examples.IntentRouterAutoEvolution \
-            --policy examples/evolution.policy.json \
-            --improvement examples/evolution.improvement.jsonl \
-            --regression examples/evolution.regression.jsonl \
-            --holdout examples/evolution.holdout.jsonl \
-            --store .assay/store \
-            --output .assay/runs \
-            --max-rounds 1 --max-candidates-per-round 2 --loop-id ci-loop
       - name: Build container image
         if: runner.os == 'Linux'
         run: docker build -t assay:ci .

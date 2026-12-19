@@ -55,18 +55,15 @@ class CommandLineTest {
     }
 
     @Test
-    void usageSeparatesExperimentalCommandsFromTheCoreFlow() {
+    void usageSeparatesAdvancedCommandsFromTheCoreFlow() {
         CommandLine.Spec core = new CommandLine.Spec("run", "run a suite");
         CommandLine.Spec advanced = new CommandLine.Spec("prune", "delete old runs");
-        CommandLine.Spec experimental = new CommandLine.Spec("evolve-auto", "experimental auto evolution");
 
-        String usage = CommandLine.usage(
-                "assay", List.of(core), List.of(advanced), List.of(experimental));
+        String usage = CommandLine.usage("assay", List.of(core), List.of(advanced));
 
         assertTrue(usage.contains("commands:\n  run  run a suite"), usage);
         assertTrue(usage.contains("advanced commands:\n  prune  delete old runs"), usage);
-        assertTrue(usage.contains("experimental commands (optional; not part of the core flow):\n"
-                + "  evolve-auto  experimental auto evolution"), usage);
+        assertTrue(usage.contains("Core flow: assay demo"), usage);
     }
 
     @Test

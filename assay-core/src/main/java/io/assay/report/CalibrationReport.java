@@ -72,15 +72,37 @@ public final class CalibrationReport {
         report.put("matrix", matrix);
         report.put("precision", ratio(truePositive, truePositive + falsePositive));
         report.put("recall", ratio(truePositive, truePositive + falseNegative));
+        report.put("specificity", ratio(trueNegative, trueNegative + falsePositive));
         report.put("agreement", ratio(truePositive + trueNegative, recognized));
         Double precision = (Double) report.get("precision");
         Double recall = (Double) report.get("recall");
+        Double specificity = (Double) report.get("specificity");
         report.put(
                 "f1",
                 precision == null || recall == null || precision + recall == 0
                         ? null
                         : 2 * precision * recall / (precision + recall));
+        report.put(
+                "balanced_accuracy",
+                recall == null || specificity == null ? null : (recall + specificity) / 2);
+        report.put("kappa", kappa(truePositive, falsePositive, falseNegative, trueNegative));
         return report;
+    }
+
+    /** Cohen's kappa corrects raw agreement for the agreement expected by chance. */
+    private static Double kappa(int truePositive, int falsePositive, int falseNegative, int trueNegative) {
+        int total = truePositive + falsePositive + falseNegative + trueNegative;
+        if (total == 0) {
+            return null;
+        }
+        double observed = (double) (truePositive + trueNegative) / total;
+        double expected = ((double) (truePositive + falsePositive) * (truePositive + falseNegative)
+                + (double) (falseNegative + trueNegative) * (falsePositive + trueNegative))
+                / ((double) total * total);
+        if (Math.abs(1 - expected) < 1e-12) {
+            return null;
+        }
+        return (observed - expected) / (1 - expected);
     }
 
     /** Renders the calibration as Markdown for the review record. */
@@ -105,6 +127,11 @@ public final class CalibrationReport {
                 .append(" | ").append(percent(report.get("recall")))
                 .append(" | ").append(percent(report.get("f1")))
                 .append(" | ").append(percent(report.get("agreement"))).append(" |\n\n");
+        text.append("| Specificity | Balanced accuracy | Cohen's kappa |\n");
+        text.append("|---:|---:|---:|\n");
+        text.append("| ").append(percent(report.get("specificity")))
+                .append(" | ").append(percent(report.get("balanced_accuracy")))
+                .append(" | ").append(decimal(report.get("kappa"))).append(" |\n\n");
         text.append("> Precision counts flagged cases a person also called bad; recall counts bad cases ")
                 .append("the evaluator caught. Small samples produce wide uncertainty — treat these as a ")
                 .append("calibration signal, not a statistical guarantee.\n");
@@ -155,5 +182,11 @@ public final class CalibrationReport {
 
     private static String percent(Object value) {
         return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : "—";
+    }
+
+    private static String decimal(Object value) {
+        return value instanceof Number number
+                ? String.format(Locale.ROOT, "%.3f", number.doubleValue())
+                : "—";
     }
 }

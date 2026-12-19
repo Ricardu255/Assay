@@ -25,9 +25,4 @@ public final class Reporting {
     public static void writeEvolutionArtifacts(Map<String, Object> result, Path outputDir) {
         EvolutionReportWriter.writeEvolutionArtifacts(result, outputDir);
     }
-
-    /** Writes {@code auto_evolution.json} and {@code auto_evolution_report.md}. */
-    public static void writeAutoEvolutionArtifacts(Map<String, Object> result, Path outputDir) {
-        AutoEvolutionReportWriter.writeAutoEvolutionArtifacts(result, outputDir);
-    }
 }

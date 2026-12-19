@@ -27,7 +27,7 @@ Candidate run ┘        │                  │
 
 1. **已提交的结果不丢；未提交的批次可重跑。**
 2. **诊断只读已经评测过的 Trace，不重跑 Agent。**
-3. **候选执行有边界：路径、进程、容器、输出都有上限。**
+3. **账本用真实样本分母：缺失不会变成 0，小样本通过 Wilson 区间表达不确定性。**
 
 ---
 
@@ -253,13 +253,13 @@ LLM 只做语义分析、疑似模块、修改建议和 few-shot 候选；硬门
 
 ---
 
-## 五、隔离：候选不能乱跑
+## 五、边界：只读报告与本地写入
 
-- 路径：`/` 分隔的相对路径，拒绝盘符、冒号、控制字符、尾随空格/点、符号链接。
-- 暂存：`.assay-staging` 完成复制/修改/哈希/manifest，再整体移动。
-- 进程：超时终止整棵进程树；单流默认 1 MiB，超限终止。
-- 容器：默认禁网、只读挂载、只读根文件系统、移除 capabilities、限制 CPU/内存/PID。
-- Dashboard：默认只读；`serve --worker` 才开放本机 job 提交/取消。路径包含校验、符号链接拒绝、补丁 SHA-256。界面说明见 [dashboard-guide.md](dashboard-guide.md)。
+- 路径：报告工件只允许固定文件名，拒绝目录穿越与符号链接；Dashboard 默认只读。
+- 写入：`run` / `serve --worker` 的队列提交只写配置目录内的评测工件；CSRF 风格请求头、Host 校验与可选 token 鉴权保护本地接口。
+- 脱敏：落盘结果、控制台报告、few-shot 候选和 LLM reviewer 输入使用脱敏副本，规则与指标仍在原始 Trace 上计算。
+- 量化：每次运行输出 `run_metrics`（outcome / behavior / efficiency），所有分位数与均值都带 `samples` / `missing` / `case_count`，与 `compare` / `evolve` 共用同一套提取逻辑。
+- 界面说明见 [dashboard-guide.md](dashboard-guide.md)。
 
 ---
 
@@ -291,4 +291,4 @@ python scripts/benchmark.py --count 10000 --workers 20
 
 - **恢复**：批次 + manifest + 尾部修复 + 文件锁，保证崩溃后能继续且不混数据。
 - **首错**：LCS 对齐 + 字段证据，把“失败了”变成“哪一步、哪个字段、从什么变成什么”。
-- **隔离**：路径、进程、容器、输出四道边界，候选不能碰宿主。
+- **隔离**：文件锁定、路径校验、默认只读 Dashboard 与落盘脱敏，把写入和暴露面限制在本地工件内。

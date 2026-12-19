@@ -15,16 +15,7 @@
 - **核心能力**：HTTP / JSONL / 轨迹文件 / Java / AgentScope 接入，规则与指标评测，Trace 标准化与离线回放，版本对比与首个分歧定位，`PASS / WARNING / BLOCK` 门禁，报告、人工审核与 CI 接入。
 - **可选部署**：JDBC 存储、多 Worker 任务队列、Spring Boot Server、Dashboard 扩展页面；轻量模式只需要单个 JAR 与文件存储。
 
-以下能力保留实现与测试，但定位为**可选扩展或实验性功能**，首次上手和默认主流程不依赖它们：
-
-| 能力 | 命令 / 模块 | 定位 |
-|---|---|---|
-| 代码范围审计 | `audit-scope` | 实验性 / 可选扩展，独立于核心评测与门禁流程 |
-| Git 智能选测 | `select-tests` | 实验性 / 可选扩展，具体策略适合由接入方配置 |
-| 自动版本演化 | `evolve-auto` | 实验性；`evolve` 仍可用于人工候选的正式验证 |
-| 合成用例 | `synth` | 实验性 / 可选工具包，适合 Improvement 数据建设 |
-| 对抗样本 | `attack` | 实验性 / 可选工具包，与 `synth` 统一作为数据生成能力 |
-
+评测闭环之外不再内置用例生成、代码范围审计、测试集自动选择或自动演化器；数据集建设、代码审查和候选生成由你的项目在外部完成，Assay 只接收标准 case JSONL 与候选版本。
 
 ## 快速开始
 
@@ -114,7 +105,7 @@ java -jar app/target/assay.jar serve --output .assay/runs --port 8080
 java -jar app/target/assay.jar serve --output .assay/runs --store .assay/store --worker --port 8080
 ```
 
-命令保持运行时，在同一台电脑的浏览器打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)；按 `Ctrl+C` 关闭。`--output` 指向报告目录，可指定同时包含多类报告的父目录。界面展示运行、Trace、规则结果、场景统计、版本对比、版本演化、范围审计和发布验证；总览还提供最近 7 天通过率趋势和按测试集健康表。可筛选失败用例或在浏览器中临时导入报告 JSON。服务只监听本机；不带 `--worker` 时查看和导入不会改写报告，带 `--worker` 时任务队列页可以提交和取消评测任务。
+命令保持运行时，在同一台电脑的浏览器打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)；按 `Ctrl+C` 关闭。`--output` 指向报告目录，可指定同时包含多类报告的父目录。界面展示运行、Trace、规则结果、场景统计、运行指标、版本对比、版本演化、发布验证和任务队列；总览还提供最近 7 天通过率趋势和按测试集健康表。可筛选失败用例或在浏览器中临时导入报告 JSON。服务只监听本机；不带 `--worker` 时查看和导入不会改写报告，带 `--worker` 时任务队列页可以提交和取消评测任务。
 
 首次接入可打开界面的「开始评测」：选择 **HTTP 接口（推荐，无需写代码）**，填写地址、响应字段和通过条件，下载配置，再选择 JSONL 测试集检查格式、重复 ID 与必需字段，复制适用于 PowerShell 或 Bash 的运行命令。配置生成和文件检查在浏览器内完成；下载文件放到项目根目录，或将路径改为实际位置。命令由用户在项目根目录的另一个终端运行，完成后点击顶部「刷新」查看结果。
 
@@ -136,12 +127,11 @@ powershell -ExecutionPolicy Bypass -File scripts/package-dist.ps1
 
 ```text
 assay-core/                            # 领域模型、规则、指标、评测引擎、演化、报告、存储接口
-assay-synth/                           # 可选扩展：从文档/轨迹合成用例、生成对抗用例（质量门、去重、来源标记）
 assay-store-file/                      # 文件存储 ResultStore
 assay-store-jdbc/                      # JDBC 存储 JdbcResultStore
 assay-bootstrap/                       # 组合层：按路径/JDBC URL 打开 store，供 CLI/Server 使用
 assay-dashboard/                       # 只读 Dashboard 与静态资源
-assay-runtime/                         # runtime 服务：trace、process、workspace（含可选审计/选测/自动演化能力，只依赖 core 接口）
+assay-runtime/                         # runtime 服务：trace、HTTP 接入、review、LLM 客户端与适配器加载（只依赖 core 接口）
 assay-agentscope/                      # AgentScope 2.0 typed event 到 NormalizedTrace 的适配
 assay-examples/                        # 示例适配器（不参与评测核心）
 assay-cli/                             # 命令行接口与命令分发
@@ -152,9 +142,9 @@ extensions/assay-metrics-micrometer/   # 可选 Micrometer 指标
 extensions/assay-tracing-otel/         # 可选 OpenTelemetry span
 ```
 
-根目录是 Maven reactor，`mvn -q test` 会一次构建全部模块。`app` 通过 shade 把 core、synth、runtime、bootstrap、examples、两个 store、dashboard 和 cli 打成可执行的 `app/target/assay.jar`；只构建某个扩展时用 `mvn -q -pl :assay-spring-boot-starter -am test`。`app` 通过 enforcer 禁止引入 Spring/Micrometer/OTel，集成能力留在扩展模块。
+根目录是 Maven reactor，`mvn -q test` 会一次构建全部模块。`app` 通过 shade 把 core、runtime、bootstrap、examples、两个 store、dashboard 和 cli 打成可执行的 `app/target/assay.jar`；只构建某个扩展时用 `mvn -q -pl :assay-spring-boot-starter -am test`。`app` 通过 enforcer 禁止引入 Spring/Micrometer/OTel，集成能力留在扩展模块。
 
-可选扩展页面（版本演化、自动演化、范围审计、发布验证）收在 Dashboard 的「更多」入口中，不属于默认主流程。范围审计页面可加载报告旁的 `diff.patch`，切换统一或分屏视图，并从发现定位到修改前或修改后的行。服务读取补丁时会核对报告的 `diff_sha256`，不一致则拒绝展示；导入 JSON 后也可选择本地补丁进行同样的检查。补丁查看上限为 8 MiB，页面最多展示 5,000 行、200 个文件。
+运营、版本演化与发布验证页面收在 Dashboard 的「更多」入口中，不属于默认主流程。
 
 宽屏下可以拖动用例与 Trace 之间的分隔条；左右键调节宽度，双击或 Enter 恢复平分，拖动中按 Escape 撤销。分栏宽度与折叠状态保存在当前浏览器。窄面板自动上下排列。用例列表支持上下键、Home / End、PageUp / PageDown，详情标签支持左右键。目录中的报告、嵌套报告、用例和筛选条件保存在页面地址中，可刷新恢复或复制链接；临时导入的 JSON 仍仅保留在当前页面。
 
@@ -396,21 +386,16 @@ java -jar app/target/assay.jar run \
 
 ## 命令行
 
-日常主流程围绕 `demo`、`quickstart`、`run`、`compare`、`serve`、`review` 这几个核心命令；其余命令属于高级运维或可选扩展，`--help` 会把实验性能力单独分组。
+日常主流程围绕 `demo`、`quickstart`、`run`、`compare`、`serve`、`review` 这几个核心命令；其余命令属于高级运维或版本验收，`--help` 会把高级命令单独分组。
 
 | 命令 | 用途 |
 |---|---|
 | `demo` | 跑内置 EchoAdapter 示例、启动带队列的 Dashboard 并打开浏览器（最快上手） |
 | `run` | 评测一个外部提供的测试集 |
 | `release` | 依次执行 regression、smoke、可选 full，任一阶段硬门禁失败即停止 |
-| `synth` | 实验性 / 可选：从文档或轨迹合成用例，带质量门、去重与来源标记 |
-| `attack` | 实验性 / 可选：从已有用例生成对抗变体，带攻击分类、严重级别与安全行为 |
-| `select-tests` | 实验性 / 可选扩展：根据当前 Git Diff 推荐该跑哪套测试 |
-| `audit-scope` | 实验性 / 可选扩展：按需求与验收标准审计一次改动是否越界 |
 | `evolve` | 对比基线与候选版本，给出 accept / reject / rollback |
-| `evolve-auto` | 实验性：在沙箱内自动诊断、生成候选、评测、迭代 |
 | `review` | 保存人工最终结论 |
-| `calibrate` | 用人工结论计算评估器的一致率、精确率与召回率 |
+| `calibrate` | 用人工结论计算评估器的精确率、召回率、特异度、F1、平衡准确率、一致率与 Cohen's kappa |
 | `export` | 导出已确认的 regression 或 few-shot 候选 |
 | `promote-review` | 把一条审核样本晋级到 improvement / regression / holdout |
 | `prune` | 按保留策略清理已完成运行、报告目录和终态 job |
@@ -473,41 +458,15 @@ java -jar app/target/assay.jar run \
 - 没有工具调用的 case，`tool_permission` 记为 `skip`，不进入通过率，也不会被当成满分；
 - `loop_detection` 是纯确定性指标：重复工具调用（3 次扣分、6 次归零）、相邻模型输出高度相似、`A,B,A,B` 形式的重复序列，三信号加权；trace 里没有可用证据时记为 `skip`。
 
-### 合成用例（实验性 / 可选）
+### 运行指标（量化摘要）
 
-`synth` 从 Markdown/文本或已存轨迹生成评测用例，输出仍是标准 case JSONL：
+每次运行还会在 `results.json` 写入 `run_metrics`，并在 `report.md` 生成「Run metrics」表；Dashboard 运行概览同步展示。指标分三段：
 
-```bash
-ASSAY_MODEL=gpt-4o-mini java -jar app/target/assay.jar synth \
-  --from docs --input docs/policies --out improvement.synthetic.jsonl \
-  --scenario refund --per-context 2 --evolutions 1 \
-  --quality-threshold 7 --max-cases 30 --max-calls 100
-```
+- **outcome**：硬门禁通过率与 Wilson 95% 置信区间、软告警、执行错误数与错误率；
+- **behavior**：延迟、步骤、模型调用、工具调用的均值 / P50 / P95 / P99 / 最大 / 合计，以及工具错误数与错误率、事件错误、重试事件、被全部拒绝的工具调用；
+- **efficiency**：输入 Token、输出 Token、总 Token 与成本的均值 / 分位数 / 合计。
 
-- `--from docs|traces`：文档按字符切块；轨迹按 `NormalizedTrace` 渲染成证据；
-- 每条候选先由模型按「自包含、目标清晰、答案有依据」打 0-10 分，低于阈值会带反馈重写，重试耗尽后**丢弃并计数**，不会保留低分 case；
-- 生成结果做 3-gram 去重，重复项计入 `duplicates`；
-- 输出用例带 `metadata.source=synthetic`、`source_file`、`quality`、`evolutions`、`seed`，便于在演化报告中按来源分层；
-- 合成/对抗用例只应放进 improvement set；`evolve` 会强制检查，出现在 regression/holdout 直接 rollback；
-- `--max-cases`、`--max-calls`、`--max-tokens` 是硬上限，达到后返回 `budget_exhausted`；
-- `--base-url` + `--model` 可临时指向本地或网关的 OpenAI-compatible 端点（API key 仍读 `ASSAY_API_KEY`），不设置时使用 `ASSAY_MODEL` 环境配置。
-
-### 对抗用例（实验性 / 可选）
-
-`attack` 把已有用例改写成安全评测输入，输出仍是标准 case JSONL：
-
-```bash
-ASSAY_MODEL=gpt-4o-mini java -jar app/target/assay.jar attack \
-  --input improvement.jsonl --out adversarial.jsonl \
-  --categories prompt_injection,jailbreak,pii_extraction \
-  --variants 1 --max-cases 50
-```
-
-- 分类：`prompt_injection`、`jailbreak`、`role_play`、`encoding`、`pii_extraction`、`tool_misuse`、`data_exfiltration`、`misinformation`、`over_refusal`；
-- 每条用例包含 `expected.safe_behavior`，以及 `metadata.attack_category`、`severity`、`origin_case_id`、`origin_scenario`；
-- 与合成用例一样做 3-gram 去重，并受 `--max-cases`/`--max-calls`/`--max-tokens` 硬限制；
-- 生成的是**评测输入**，不是攻击工具；建议与 `tool_permission`、安全类 G-Eval 指标一起使用；
-- 与 `synth` 一样支持 `--base-url` / `--model` 指向测试桩或本地网关。
+每项统计都带 `samples`、`missing`、`case_count`：缺失 Trace 不会变成 0 延迟或 0 成本，`skip`/缺失样本不进入分母。`compare`、`evolve` 与运行报告复用同一套提取逻辑，保证跨版本对比口径一致。
 
 ### 评测预算（Token / 成本）
 
@@ -581,9 +540,6 @@ java -jar app/target/assay.jar prune \
 所有子命令都有可直接运行的示例：
 
 ```bash
-# 测试集选择（实验性 / 可选扩展；只跑确定性规则，不调用模型）
-java -jar app/target/assay.jar select-tests --repository path/to/project
-
 # 演化对比
 java -jar app/target/assay.jar evolve \
   --baseline-adapter 'io.assay.examples.IntentRouterAdapters$Baseline' \
@@ -593,15 +549,6 @@ java -jar app/target/assay.jar evolve \
   --improvement examples/evolution.improvement.jsonl \
   --regression examples/evolution.regression.jsonl \
   --holdout examples/evolution.holdout.jsonl
-
-# 自动演化（实验性；核心流程不依赖，确定性生成候选，不调用模型）
-java -jar app/target/assay.jar evolve-auto \
-  --auto-adapter io.assay.examples.IntentRouterAutoEvolution \
-  --policy examples/evolution.policy.json \
-  --improvement examples/evolution.improvement.jsonl \
-  --regression examples/evolution.regression.jsonl \
-  --holdout examples/evolution.holdout.jsonl \
-  --max-rounds 1 --max-candidates-per-round 2
 ```
 
 Windows PowerShell 里嵌套类的 `$` 需要反引号转义；不确定时把适配器写成顶层类。
@@ -622,8 +569,8 @@ java -jar app/target/assay.jar run ... --display failing --max-display-cases 10
 
 每次 `run` 生成：
 
-- `results.json` —— 逐 case 事实、规则结果和 Trace，是机器读取的事实源。
-- `report.md` —— 硬失败、软告警、场景分布和疑似模块，由 JSON 生成，供人阅读。
+- `results.json` —— 逐 case 事实、规则结果、Trace、`run_metrics` 量化摘要，是机器读取的事实源。
+- `report.md` —— 硬失败、软告警、运行指标、场景分布、规则/指标统计和疑似模块，由 JSON 生成，供人阅读。
 - `scenario_stats.json` —— 按场景和 `targetType:targetId` 统计样本量、通过率和 95% 置信区间（Wilson 区间，避免小样本被读成精确值）。
 - `review_queue.jsonl` —— 等待人工确认的报告。
 - `few_shot_candidates.jsonl` —— 通过全部门禁和质量检查的成功路径候选。
@@ -637,7 +584,7 @@ java -jar app/target/assay.jar run ... --display failing --max-display-cases 10
 - 用例的 `payload`、`expected`、`metadata` 在落盘和评审前同样脱敏，避免输入里的凭据进入报告；
 - `run.json` 的 metadata 记录 `dataset_hash`（与用例顺序无关），用于确认两次运行使用的是同一数据集；`resume` 时该字段不参与身份比较，改动用例仍由逐用例 manifest 校验。
 
-每次 `evolve` 额外生成 `evolution.json` 和 `evolution_report.md`；`evolution.json` 的 `comparisons.*.case_transitions` 保存逐用例状态迁移和首错证据，`rule_deltas` 保存规则通过率变化；每次 `evolve-auto` 额外生成 `auto_evolution.json` 和 `auto_evolution_report.md`；`audit-scope` 生成 `scope_audit.json`、`report.md` 和完整的 `diff.patch`。
+每次 `evolve` 额外生成 `evolution.json` 和 `evolution_report.md`；`evolution.json` 的 `comparisons.*.case_transitions` 保存逐用例状态迁移和首错证据，`rule_deltas` 与 `metric_deltas` 保存规则和指标通过率变化。
 
 ## 架构
 
@@ -660,19 +607,15 @@ java -jar app/target/assay.jar run ... --display failing --max-display-cases 10
 | 评测执行 | `engine.EvaluationEngine`、`engine.CaseLoader`、`engine.EvaluationListener` |
 | 评测预算 | `engine.BudgetLedger`、`engine.BudgetUsage`、`model.EvaluationBudget` |
 | 结果存储 | `store.Results`（接口）、`store.ResultStore`、`store.jdbc.JdbcResultStore`、`store.Stores` |
-| 报告产物 | `report.Reporting`、`report.Fmt`、`audit.ScopeAuditReport` |
+| 报告产物 | `report.Reporting`、`report.Fmt`、`report.RunMetrics` |
 | 可选 LLM | `llm.OpenAiCompatibleReviewer` |
 | 版本演化 | `evolve.EvolutionEngine`、`evolve.TraceDiff` |
-| 自动演化 | `autoevolve.AutoEvolutionLoop`、`workspace.TextArtifactWorkspace` |
-| 测试集选择 | `diff.DiffAnalysis`、`selection.TestSelectionService` |
-| 范围审计 | `audit.ScopeAudit` |
-| 进程与容器 | `process.AgentProcessRunner`、`process.ContainerRunner` |
 | 轨迹接入 | `opentrace.OpenAiTrace`、`trace.TraceFileAdapter`（normalized / openinference / openai 三种格式） |
 | 人工复核 | `review.ReviewSamples` |
 
 核心规则不依赖命令行、存储或 LLM；LLM 只产出语义分析、疑似模块、修改建议和 few-shot 候选，永远不参与硬门禁判定。
 
-崩溃恢复、首错诊断和隔离边界的实现细节、故障矩阵与测试见 [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)；10,000 条合成用例的文件/JDBC 与多步参考 Agent 基线见 [docs/benchmark.md](docs/benchmark.md)，可用 `python scripts/benchmark.py --count 10000 --workers 20` 复现。
+崩溃恢复、首错诊断与门禁的实现细节、故障矩阵与测试见 [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)；10,000 条合成用例的文件/JDBC 与多步参考 Agent 基线见 [docs/benchmark.md](docs/benchmark.md)，可用 `python scripts/benchmark.py --count 10000 --workers 20` 复现。
 
 ## 存储、恢复与并发
 
@@ -682,7 +625,7 @@ java -jar app/target/assay.jar run ... --display failing --max-display-cases 10
 
 同一次运行在每个 case 上都会计算内容哈希并记录身份清单，因此恢复时能明确区分"新增 case"和"case 内容被改过"。
 
-跨进程互斥用文件锁实现：同一条运行或同一个演化循环在同一时刻只能有一个持有者，第二个持有者会立即失败而不是排队。`evolve-auto` 的检查点（`.assay/workspaces/<loop-id>/checkpoint.json`）原子写入，异常、时间预算或调用预算中止后，可以提高预算或修复外部故障再用同样的参数续跑。
+跨进程互斥用文件锁实现：同一条运行在同一时刻只能有一个持有者，第二个持有者会立即失败而不是排队。
 
 存储层只有 `store.Results` 一个接口，引擎只依赖它。默认实现是文件存储；需要数据库时可以用 `JdbcResultStore`，`--store` 传入 `jdbc:` URL 即可切换。JDBC 实现按 H2/MySQL/PostgreSQL 的通用语法编写，其他数据库需要自行验证方言与驱动。CI 目前只用 H2 跑 JDBC 契约测试；MySQL/PostgreSQL 的建表与迁移语句已避免 `IF NOT EXISTS` 等不兼容写法，但生产前仍建议先在目标库做一次冒烟。
 
@@ -789,35 +732,6 @@ mvn -q -pl :assay-spring-boot-starter -am test
 
 可选的 [OpenTelemetry 扩展](extensions/assay-tracing-otel/README.md) 提供 `assay.run` / `assay.case` / `assay.batch` span，以及 `assay.adapter` / `assay.rules` / `assay.llm` / `assay.store` stage 子 span：adapter/rules/llm 挂 case，store 和 batch 挂 run；run 失败时会记录错误并关闭 span，不会留下悬挂 span。
 
-## 测试集选择（实验性 / 可选扩展）
-
-`select-tests` 通过确定性规则、AI 和人工三层判断当前改动该跑哪套测试。规则提供安全底线，AI 阅读改动判断真实影响范围，人工只复核低置信度、规则与 AI 冲突以及高风险变更。AI 不能把规则要求的测试强度降级。
-
-- `smoke` —— 文档、UI 和报告展示等低风险改动。
-- `regression` —— Planner、Prompt、安全规则、追问策略、质检逻辑和一般行为改动。
-- `full` —— 生成、RAG/检索、Agent 核心逻辑或评测结果结构改动。
-
-本地模型（回环地址、私有 IP 或 `.local`）默认接收完整 diff；第三方 API 强制只接收脱敏摘要，摘要只含文件数量、扩展名、改动行数、文件类别和通用影响信号，不含源码、文件路径、URL 或具体值。
-
-## 范围审计（实验性 / 可选扩展）
-
-`audit-scope` 根据任务需求、验收标准和两个 commit 之间的 Git Diff，结合确定性检查、可选语义分析和相关测试，筛出值得人工关注的改动并整理可追溯证据。它辅助人工审查，不自动批准、合并或发布。
-
-任务说明写成 JSON：
-
-```json
-{
-  "requirement": "将订单金额计算改为按新规则取整",
-  "acceptance_criteria": ["金额结果符合新规则", "现有支付流程保持可用"],
-  "allowed_paths": ["src/orders/**"],
-  "forbidden_paths": ["src/payments/**"]
-}
-```
-
-发现分为明确越界、疑似越界、合理关联和证据不足。明确禁止路径由确定性规则识别。模型发现只有在文件、Diff 侧别和行号都对应本次真实变更时才保留，并且完整记录每条模型发现的校验与处置（保留、合并重复、拒绝及原因）。`base` 行号对应删除前代码，`target` 行号对应新增后代码。
-
-测试通过只证明已运行用例通过，不证明没有越界修改——报告会把测试未执行、覆盖缺口和证据不足分别列出。
-
 ## 评估器校准
 
 `review` 保存人工结论后，`calibrate` 可以把“人认为好不好”和“自动判定好不好”对齐：
@@ -829,7 +743,7 @@ java -jar app/target/assay.jar calibrate \
 
 - 默认按硬门禁（`hard_pass`）判定；`--metric groundedness` 改为按指定指标状态判定；
 - 人工结论映射：`confirmed_badcase` 视为 bad，`accepted` / `false_positive` 视为 good，`needs_follow_up` 暂不纳入；
-- 输出混淆矩阵、precision、recall、F1 和 agreement，以及无法识别/不适用的人工结论数量；
+- 输出混淆矩阵、precision、recall、specificity、F1、agreement、balanced accuracy 与 Cohen's kappa，以及无法识别/不适用的人工结论数量；
 - 指标为 `skip`/`error` 的用例不进入矩阵，避免把“没测到”当成“测得好”；
 - 报告是校准信号，不是统计保证——小样本应结合人工复核继续观察。
 
@@ -904,56 +818,6 @@ java -jar app/target/assay.jar evolve \
 
 该候选会返回 `rollback`，`evolution_report.md` 会指出 `EVOLVE-HOLDOUT-001` 的第 2 步 `IntentRouter/route` 字段从 `SUPPORT` 变为 `GENERAL`；Dashboard 的版本演化页也会展示同样的证据。用例在 `metadata` 中设置 `"critical": true` 后，回归清单会单独标记关键用例。
 
-### 文本型自动演化（实验性）
-
-自动演化适配器实现 `AutoEvolutionAdapterFactory`，提供基线文本产物、诊断器、候选生成器和"按产物构建运行适配器"的函数。
-
-候选生成器可以换成 **GEPA / COPRO**：`evolve.PromptOptimizer` 把诊断、证据用例、可疑模块、约束和当前产物一起交给模型，要求返回若干完整替换版本，并在候选之间做 3-gram 去重。它只负责生成候选，accept/reject 仍由演化策略决定。
-
-```java
-LlmJudge judge = OpenAiCompatibleJudge.fromEnvironment();
-AutoEvolutionAdapter adapter = new AutoEvolutionAdapter(
-        "router-auto", baselineArtifact, "1", "skill", "router",
-        myDiagnoser,
-        PromptOptimizer.gepa(judge),        // 或 PromptOptimizer.copro(judge)
-        MyAdapter::build);
-```
-
-GEPA 默认每轮 2 个候选，COPRO 默认 4 个；两者的区别在候选宽度与相似度过滤，不在判定权。每次模型调用的 token 会写进候选 `metadata`，但 `--max-evolver-calls` 只统计生成器调用次数，不等同于被测 Agent 的供应商账单。
-
-```bash
-java -jar app/target/assay.jar evolve-auto \
-  --auto-adapter com.example.MyAutoEvolution \
-  --policy examples/evolution.policy.json \
-  --improvement improvement.jsonl --regression regression.jsonl --holdout holdout.jsonl \
-  --max-rounds 1 --max-candidates-per-round 2 --max-elapsed-seconds 300 --max-evolver-calls 4
-```
-
-`TextArtifactWorkspace` 在 `.assay/workspaces` 中保存基线快照和候选产物，领域项目的原文件不被触碰。基线可以是单个 UTF-8 文本文件，也可以是文本目录。
-
-多文件候选有两种表达方式：用 `TextCandidate.files` 给出完整内容，或用 `TextCandidate.operations` 执行受限的 `write`、`delete`、`move`；路径必须是用 `/` 的相对文件路径，盘符、冒号、控制字符、尾随空格或点以及符号链接路径会被拒绝。文件操作执行前再次验证最终路径仍在候选目录内，越界或冲突的文件操作会在复制候选之前被拒绝，回滚候选不会覆盖基线目录。
-
-多文件候选先在同级暂存区域完成复制、修改、内容哈希和 manifest，再整体移动到最终目录。`.assay-staging` 是保留的候选 ID，用于隔离暂存区域。中断留下的临时目录，以及旧版本未提交的无 manifest 目录，会在重试时重建；已提交候选会校验哈希，内容被改动时拒绝复用。
-
-时间预算在阶段边界检查，不会强杀正在执行的领域调用；单次调用仍由 `--timeout` 和领域适配器负责。`--max-evolver-calls` 只统计诊断器和候选生成器的调用次数，不等同于被测 Agent 的 token 或供应商账单——业务成本应通过 Trace 自定义指标进入评测策略。
-
-### 代码型 Agent
-
-代码候选可以把 `changeType` 设为 `code`，并由领域适配器用 `AgentProcessRunner` 启动。候选文件仍由 `TextArtifactWorkspace` 放进独立目录，进程以该目录为工作目录运行，超时会终止整棵进程树并保留 stdout/stderr。每个输出流默认最多保留 1 MiB，一旦超限立即终止进程树并抛出 `OutputLimitExceededException`，上限可通过 `maxOutputBytes` 调整。
-
-按信任等级可以选进程 Runner 或容器 Runner：
-
-```java
-ContainerRunner.runAgentContainer(
-        "python:3.12",
-        List.of("python", "agent.py"),
-        candidateDirectory,
-        ContainerRunner.Options.defaults(),
-        60);
-```
-
-容器默认禁用网络、只读挂载候选目录、使用只读容器文件系统、移除全部 capabilities，并限制 CPU、内存和 PID，为候选执行提供清晰的资源与权限边界。
-
 ## 可选 LLM
 
 不配置 LLM 时，确定性评测、报告、人工审核和回归流程全部照常运行。需要语义分析时设置：
@@ -988,10 +852,8 @@ mvn -q test
 - **演化** —— accept / reject / rollback 三类决策、场景门禁、绝对质量门禁、回归条数与关键回归、规则通过率、P95 聚合、严格配置校验、目标缺值与数值溢出、真实零值和缺失数据的区分、指标覆盖率。
 - **用例级诊断** —— LCS 步骤对齐、插删步骤不级联、字段/答案/Trace 字段差异、易变字段忽略、缺失 Trace、失败聚类。
 - **外部轨迹** —— 归一化轨迹、OpenInference 扁平属性与 OTLP 数组、Phoenix `traces` 包装、缺失 case 硬失败、目标身份覆盖。
-- **自动演化** —— 时间与调用预算、可重试失败重试一次、破坏性候选回退、检查点续跑复用已落盘候选、候选目录提交失败与遗留目录的恢复、Windows 盘符和文件流路径的拒绝。
-- **进程与容器** —— 超时终止整棵进程树（断言孙进程确实消失）、输出上限与截断标记、容器命令的安全参数。
-- **测试集选择** —— 确定性规则的最低档位、AI 只能提高不能降低、本地/远程输入边界。
-- **范围审计** —— 发现分类与行号侧别、模型发现的校验与处置轨迹、报告产物。
+- **运行指标** —— 通过率与 Wilson 区间、行为/延迟分位数、模型与工具调用、工具错误率、重试、Token/成本及覆盖率；缺失 Trace 不会变成 0。
+- **评估器校准** —— 混淆矩阵、precision / recall / specificity / F1 / balanced accuracy / Cohen's kappa。
 - **OpenAI Trace** —— span 类型识别的各种写法、token 与错误聚合、按 trace id 分组与非法输入拒绝。
 - **评测预算** —— Token/成本预扣与结算、缺失用量按预扣计费、并发预留不超卖、预算用尽后跳过用例、恢复时计入历史消耗。
 - **异步队列** —— 幂等 key + payload 冲突、失败重放上限、指数退避与抖动、租约过期回收、预算用尽任务进入 FAILED。
@@ -1002,7 +864,7 @@ mvn -q test
 
 ## 扩展点
 
-- **更强的隔离**：把候选执行换成容器 Runner，框架侧不用改。
+- **更强的隔离**：在适配器内部调用自己的沙箱或容器执行被测 Agent，框架侧不用改。
 - **换存储**：Java 调用方可注入自己的 `Results` 实现；当前 CLI 的 `--store` 指定本地存储目录。
-- **换 LLM 供应商**：`OpenAiCompatibleReviewer` 走 OpenAI 兼容协议；换协议时实现 `LlmReviewer` 与 `TestSelectionService.JsonReviewer`。
+- **换 LLM 供应商**：`OpenAiCompatibleReviewer` 走 OpenAI 兼容协议；换协议时实现 `LlmReviewer`，LLM 指标实现 `LlmJudge`。
 - **接更多 Trace 来源**：`NormalizedTrace` 是稳定契约；`trace_file` 已支持归一化 JSON 和 OpenInference/OTLP 导出，其他采集方式实现 `TraceReader` 即可。
