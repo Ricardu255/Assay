@@ -729,14 +729,22 @@ function runMetricsPanel(payload) {
   ];
   const toolErrorRate = number(behavior.tool_error_rate);
   const executionErrorRate = number(outcome.execution_error_rate);
+  const macroRate = number(outcome.macro_hard_pass_rate);
+  const reliability = object(metrics.reliability);
+  const consistencyRate = number(reliability.consistency_rate);
+  const perSuccess = object(efficiency.per_success);
+  const successCost = number(perSuccess.cost_per_success_usd);
   return `<section class="panel section-gap">
     <div class="panel-head"><h2>运行指标</h2><span class="muted">样本数 / 用例数 · 缺失不计为 0</span></div>
     <div class="panel-body">
       <div class="multi-metrics">
+        <div class="multi-metric"><span>宏平均通过率</span><strong>${macroRate === null ? "—" : percent(macroRate)}</strong><small>${integer(outcome.scenario_count)} 个场景</small></div>
+        <div class="multi-metric"><span>重复运行一致性</span><strong>${consistencyRate === null ? "—" : percent(consistencyRate)}</strong><small>${integer(reliability.consistency_checked_cases)} 条用例 · ${integer(reliability.inconsistent_cases)} 条不一致</small></div>
         <div class="multi-metric"><span>工具错误率</span><strong>${toolErrorRate === null ? "—" : percent(toolErrorRate)}</strong><small>${integer(behavior.tool_errors)} 个错误事件</small></div>
         <div class="multi-metric"><span>事件错误</span><strong>${integer(behavior.event_errors)}</strong><small>${integer(behavior.cases_with_event_errors)} 条用例</small></div>
         <div class="multi-metric"><span>重试事件</span><strong>${integer(behavior.retry_events)}</strong><small>${integer(behavior.cases_with_retries)} 条用例</small></div>
         <div class="multi-metric"><span>执行错误率</span><strong>${executionErrorRate === null ? "—" : percent(executionErrorRate)}</strong><small>${integer(outcome.execution_errors)} 条用例</small></div>
+        <div class="multi-metric"><span>每次成功成本</span><strong>${successCost === null ? "—" : `$${successCost.toFixed(5)}`}</strong><small>Token ${formatNumber(perSuccess.tokens_per_success, 1)} · P95 延迟 ${formatNumber(perSuccess.p95_latency_success_ms, 1)} ms</small></div>
       </div>
       <div class="table-wrap"><table><thead><tr><th>指标</th><th>样本</th><th>均值</th><th>P50</th><th>P95</th><th>最大</th></tr></thead><tbody>
         ${rows.map(([label, stat, digits]) => {
@@ -911,6 +919,11 @@ function renderCompare(context) {
   const estimateNote = (number(candidateEfficiency.mean_total_tokens) === null || number(candidateEfficiency.mean_cost_usd) === null)
     ? `<section class="panel section-gap"><div class="panel-head"><h2>估算指标</h2><span class="muted">Trace 未上报 Token / 成本</span></div><div class="panel-body"><p class="muted">带 <strong>~</strong> 的值由文本长度和价格表估算，仅用于演示，不是账单数据；默认不参与门禁。</p><p>平均 Token：${estimatedValue(candidateEstimate, "mean_total_tokens", (value) => decimal(value))} · 平均成本：${estimatedValue(candidateEstimate, "mean_cost_usd", usd)} · 价格模型：${escape(candidateEstimate.price_model || "default")}</p></div></section>`
     : "";
+  const statistics = object(payload.statistics);
+  const mcnemarP = number(statistics.mcnemar_p_value);
+  const statisticalPanel = Object.keys(statistics).length
+    ? `<section class="panel section-gap"><div class="panel-head"><h2>统计显著性</h2><span class="muted">配对 McNemar 精确检验</span></div><div class="panel-body"><p>配对用例 ${integer(statistics.paired_cases)}；不一致对 ${integer(statistics.discordant_pairs)}（退化 ${integer(statistics.regressed)}，恢复 ${integer(statistics.recovered)}）。</p><p>${mcnemarP === null ? "没有不一致对，未进行显著性检验。" : `双侧精确 p = ${mcnemarP.toFixed(4)} · ${statistics.significant_at_0_05 ? "在 0.05 水平显著" : "在 0.05 水平不显著"}`}</p></div></section>`
+    : "";
 
   return `${detailHeader(context)}${compareVerdict(view)}
     <div class="stats">
@@ -924,6 +937,7 @@ function renderCompare(context) {
       <section class="panel"><div class="panel-head"><h2>场景通过率对比</h2><span class="muted">基线 vs 候选</span></div><div class="panel-body">${AssayCharts.groupedBar({ groups: scenarioGroups, max: 1, format: "percent", label: "场景通过率对比", legend: [{ label: "基线", color: "var(--silver)" }, { label: "候选", color: "var(--teal)" }], empty: "没有场景切片数据。" })}</div></section>
     </div>
     <section class="panel section-gap"><div class="panel-head"><h2>门禁结论</h2>${badge(status)}</div><div class="panel-body">${findingRows}</div></section>
+    ${statisticalPanel}
     <section class="panel section-gap"><div class="panel-head"><h2>指标对比</h2><span class="muted">${escape(baseline.run_id || "baseline")} → ${escape(candidate.run_id || "candidate")}</span></div><div class="table-wrap"><table><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>变化</th></tr></thead><tbody>${metricRows.join("")}</tbody></table></div></section>
     ${scenarioRows ? `<details class="warnings section-gap"><summary>场景明细表（含退化数）</summary><div class="table-wrap"><table><thead><tr><th>场景</th><th>用例</th><th>基线通过</th><th>候选通过</th><th>变化</th><th>退化</th><th>关键</th></tr></thead><tbody>${scenarioRows}</tbody></table></div></details>` : ""}
     ${!hasCaseTransitions ? `<section class="panel section-gap"><div class="panel-head"><h2>退化用例</h2><span class="muted">只列基线通过、候选失败</span></div>${regressionRows ? `<div class="table-wrap"><table><thead><tr><th>用例</th><th>级别</th><th>首错步骤</th><th>失败规则</th></tr></thead><tbody>${regressionRows}</tbody></table></div>` : '<div class="panel-body"><p class="muted">没有用例从通过变为失败。</p></div>'}</section>` : ""}

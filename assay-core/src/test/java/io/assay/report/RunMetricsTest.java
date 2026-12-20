@@ -145,6 +145,43 @@ class RunMetricsTest {
     }
 
     @Test
+    void derivesMacroPassRatePerSuccessCostAndConsistencyRate() {
+        Map<String, Object> passA = Map.of(
+                "hard_pass", true,
+                "case", Map.of("scenario", "routing"),
+                "trace", Map.of("fields", Map.of(
+                        "latency_ms", 100, "input_tokens", 60, "output_tokens", 40, "cost_usd", 0.01)));
+        Map<String, Object> failA = Map.of(
+                "hard_pass", false,
+                "case", Map.of("scenario", "routing"),
+                "trace", Map.of("fields", Map.of(
+                        "latency_ms", 300, "input_tokens", 60, "output_tokens", 40, "cost_usd", 0.02)));
+        Map<String, Object> passB = Map.of(
+                "hard_pass", true,
+                "case", Map.of("scenario", "billing", "metadata", Map.of("consistency_runs", 3)),
+                "checks", List.of(Map.of("layer", "consistency", "passed", false)),
+                "trace", Map.of("fields", Map.of(
+                        "latency_ms", 200, "input_tokens", 100, "output_tokens", 50, "cost_usd", 0.02)));
+
+        Map<String, Object> summary = RunMetrics.summarize(List.of(passA, failA, passB));
+        Map<String, Object> outcome = map(summary.get("outcome"));
+        Map<String, Object> efficiency = map(summary.get("efficiency"));
+        Map<String, Object> perSuccess = map(efficiency.get("per_success"));
+        Map<String, Object> reliability = map(summary.get("reliability"));
+
+        assertEquals(2, outcome.get("scenario_count"));
+        assertEquals(0.5 + 1.0, ((Number) outcome.get("macro_hard_pass_rate")).doubleValue() * 2, 1e-9);
+        assertEquals(2, perSuccess.get("hard_passes"));
+        assertEquals((100.0 + 100.0 + 150.0) / 2, ((Number) perSuccess.get("tokens_per_success")).doubleValue(), 1e-9);
+        assertEquals((0.01 + 0.02 + 0.02) / 2, ((Number) perSuccess.get("cost_per_success_usd")).doubleValue(), 1e-9);
+        assertEquals(195.0, ((Number) perSuccess.get("p95_latency_success_ms")).doubleValue(), 1e-9);
+        assertEquals(2, perSuccess.get("success_latency_samples"));
+        assertEquals(1, reliability.get("consistency_checked_cases"));
+        assertEquals(1, reliability.get("inconsistent_cases"));
+        assertEquals(0.0, ((Number) reliability.get("consistency_rate")).doubleValue(), 1e-9);
+    }
+
+    @Test
     void percentileAndAggregateGuardEmptyAndOverflow() {
         assertEquals(9.55, RunMetrics.aggregate(List.of(1.0, 10.0), "p95"), 1e-9);
         assertEquals(5.0, RunMetrics.aggregate(List.of(5.0), "p95"), 1e-9);

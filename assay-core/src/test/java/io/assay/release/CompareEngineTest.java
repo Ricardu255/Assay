@@ -182,6 +182,51 @@ class CompareEngineTest {
     }
 
     @Test
+    void reportsPairedMcNemarSignificanceForDiscordantTransitions() {
+        List<Map<String, Object>> baselineResults = new ArrayList<>();
+        List<Map<String, Object>> candidateResults = new ArrayList<>();
+        for (int index = 0; index < 10; index++) {
+            String id = "C" + index;
+            baselineResults.add(result("baseline", id, "routing", false, true, "SUPPORT"));
+            candidateResults.add(result("candidate", id, "routing", false, index < 2, "SUPPORT"));
+        }
+        Map<String, Object> report = CompareEngine.compare(
+                "baseline", "candidate",
+                summary("baseline", baselineResults),
+                summary("candidate", candidateResults),
+                CompareGate.profile("none"));
+
+        Map<String, Object> statistics = asMap(report.get("statistics"));
+        assertEquals(10, statistics.get("paired_cases"));
+        assertEquals(8, statistics.get("discordant_pairs"));
+        assertEquals(8, statistics.get("regressed"));
+        assertEquals(0, statistics.get("recovered"));
+        assertEquals(0.0078125, ((Number) statistics.get("mcnemar_p_value")).doubleValue(), 1e-9);
+        assertEquals(true, statistics.get("significant_at_0_05"));
+        assertEquals(2, ((List<?>) statistics.get("baseline_confidence_95")).size());
+        assertTrue(CompareReport.markdown(report).contains("## Statistical significance"));
+        assertTrue(CompareReport.markdown(report).contains("McNemar exact two-sided p: 0.0078"));
+        assertEquals(0.0078125, CompareEngine.mcnemarExactP(8, 0), 1e-9);
+    }
+
+    @Test
+    void reportsNoSignificanceTestWhenThereAreNoDiscordantPairs() {
+        Map<String, Object> report = CompareEngine.compare(
+                "baseline", "candidate",
+                summary("baseline", List.of(result("baseline", "A", "routing", false, true, "SUPPORT"))),
+                summary("candidate", List.of(result("candidate", "A", "routing", false, true, "SUPPORT"))),
+                CompareGate.profile("none"));
+
+        Map<String, Object> statistics = asMap(report.get("statistics"));
+        assertEquals(0, statistics.get("discordant_pairs"));
+        assertEquals(null, statistics.get("mcnemar_p_value"));
+        assertEquals(null, statistics.get("significant_at_0_05"));
+        assertTrue(CompareReport.markdown(report).contains("no discordant pairs"));
+        assertEquals(1.0, CompareEngine.mcnemarExactP(0, 0), 1e-9);
+        assertEquals(1.0, CompareEngine.mcnemarExactP(1, 1), 1e-9);
+    }
+
+    @Test
     void markdownIsAOneScreenReleaseReport() {
         Map<String, Object> baseline = summary(
                 "baseline", List.of(result("baseline", "A", "routing", false, true, "SUPPORT")));

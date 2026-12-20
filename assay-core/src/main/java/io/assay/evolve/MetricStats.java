@@ -68,13 +68,17 @@ public final class MetricStats {
         Map<String, Object> ruleStats = RuleStats.fromResults(results, caseCount);
 
         Map<String, Object> metrics = new LinkedHashMap<>();
+        int hardFailures = Math.max(0, Math.min(caseCount, EvolutionSupport.intValue(summary.get("hard_failures"))));
+        int hardPasses = caseCount - hardFailures;
+        double[] passInterval = RunMetrics.wilson(hardPasses, caseCount);
         metrics.put("case_count", caseCount);
         metrics.put("hard_failures", summary.get("hard_failures"));
         metrics.put(
                 "hard_pass_rate",
-                caseCount == 0
-                        ? 0.0
-                        : (double) (caseCount - EvolutionSupport.intValue(summary.get("hard_failures"))) / caseCount);
+                caseCount == 0 ? 0.0 : (double) hardPasses / caseCount);
+        metrics.put(
+                "hard_pass_rate_confidence_95",
+                caseCount == 0 ? null : List.of(passInterval[0], passInterval[1]));
         metrics.put("soft_warning_count", summary.get("soft_warnings"));
         metrics.put("mean_latency_ms", aggregate(latencies, "mean"));
         metrics.put("p95_latency_ms", aggregate(latencies, "p95"));

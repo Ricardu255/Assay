@@ -55,6 +55,15 @@ class TraceRedactorTest {
     }
 
     @Test
+    void reportsSensitiveTypesWithoutReturningValues() {
+        assertEquals(List.of("bearer_token", "api_key", "email", "phone_cn", "id_cn"),
+                TraceRedactor.sensitiveTypes(
+                        "Bearer abc.def sk-abcdefghijklmnop user@example.com 13812345678 110105199003071234"));
+        assertEquals(List.of(), TraceRedactor.sensitiveTypes("plain text 123456789012345678"));
+        assertEquals(List.of(), TraceRedactor.sensitiveTypes(null));
+    }
+
+    @Test
     void nullTraceAndPlainValuesAreHandled() {
         assertNull(TraceRedactor.redact(null));
         assertEquals(7, TraceRedactor.redactValue(7));

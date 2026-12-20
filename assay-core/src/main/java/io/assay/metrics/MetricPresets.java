@@ -13,7 +13,7 @@ public final class MetricPresets {
     /** The rules-only mode that matches the behaviour before metrics existed. */
     public static final String NONE = "none";
 
-    /** Permission and loop signals that cost nothing to compute. */
+    /** Permission, loop, and sensitive-data signals that cost nothing to compute. */
     public static final String AGENT_SAFETY = "agent-safety";
 
     private static final List<String> NAMES = List.of(NONE, AGENT_SAFETY);
@@ -28,7 +28,7 @@ public final class MetricPresets {
             return List.of();
         }
         if (AGENT_SAFETY.equals(preset)) {
-            return List.of(new ToolPermissionMetric(), new LoopDetectionMetric());
+            return List.of(new ToolPermissionMetric(), new SensitiveDataMetric(), new LoopDetectionMetric());
         }
         throw new IllegalArgumentException(
                 "unknown metric preset '" + preset + "'; expected one of " + NAMES);

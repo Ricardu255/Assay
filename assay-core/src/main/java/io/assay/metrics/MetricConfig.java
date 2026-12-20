@@ -26,6 +26,8 @@ public final class MetricConfig {
     private static final Set<String> GEVAL_KEYS =
             Set.of("type", "name", "level", "threshold", "criteria", "steps", "strict");
     private static final Set<String> LOOP_DETECTION_KEYS = Set.of("type", "level", "threshold");
+    private static final Set<String> SENSITIVE_DATA_KEYS = Set.of("type", "level", "threshold");
+    private static final Set<String> CONSISTENCY_KEYS = Set.of("type", "level", "threshold");
 
     private MetricConfig() {
     }
@@ -87,6 +89,8 @@ public final class MetricConfig {
         Set<String> allowed = switch (type) {
             case ToolPermissionMetric.NAME -> TOOL_PERMISSION_KEYS;
             case LoopDetectionMetric.NAME -> LOOP_DETECTION_KEYS;
+            case SensitiveDataMetric.NAME -> SENSITIVE_DATA_KEYS;
+            case ConsistencyMetric.NAME -> CONSISTENCY_KEYS;
             case GevalMetric.NAME -> GEVAL_KEYS;
             default -> throw new IllegalArgumentException("unsupported metric type: " + type);
         };
@@ -102,6 +106,8 @@ public final class MetricConfig {
                     strings(map.get("denied_tools"), "denied_tools"),
                     threshold(map.get("threshold"), 1.0));
             case LoopDetectionMetric.NAME -> new LoopDetectionMetric(threshold(map.get("threshold"), 0.9));
+            case SensitiveDataMetric.NAME -> new SensitiveDataMetric(threshold(map.get("threshold"), 1.0));
+            case ConsistencyMetric.NAME -> new ConsistencyMetric(threshold(map.get("threshold"), 1.0));
             case GevalMetric.NAME -> {
                 if (judge == null) {
                     throw new IllegalArgumentException("geval requires ASSAY_MODEL to be configured");

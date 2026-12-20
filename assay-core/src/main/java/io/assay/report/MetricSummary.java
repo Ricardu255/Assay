@@ -37,7 +37,14 @@ public final class MetricSummary {
             row.put("evaluated", stat.evaluated);
             row.put("passed", stat.passed);
             row.put("pass_rate", stat.evaluated == 0 ? null : (double) stat.passed / stat.evaluated);
-            row.put("mean_score", stat.scored == 0 ? null : stat.scoreSum / stat.scored);
+            double[] rateInterval = RunMetrics.wilson(stat.passed, stat.evaluated);
+            row.put(
+                    "pass_rate_confidence_95",
+                    stat.evaluated == 0 ? null : List.of(rateInterval[0], rateInterval[1]));
+            Double meanScore = stat.scored == 0 ? null : stat.scoreSum / stat.scored;
+            row.put("mean_score", meanScore);
+            row.put("score_stddev", scoreStddev(stat, meanScore));
+            row.put("score_confidence_95", scoreInterval(stat, meanScore));
             row.put("skipped", stat.skipped);
             row.put("errors", stat.errors);
             row.put("not_evaluated", stat.notEvaluated);
@@ -69,7 +76,9 @@ public final class MetricSummary {
                 }
                 Object score = metric.get("score");
                 if (score instanceof Number number) {
-                    stat.scoreSum += number.doubleValue();
+                    double value = number.doubleValue();
+                    stat.scoreSum += value;
+                    stat.scoreSqSum += value * value;
                     stat.scored++;
                 }
             }
@@ -104,6 +113,30 @@ public final class MetricSummary {
         return levels;
     }
 
+    /** Sample standard deviation of observed scores; one sample has no dispersion estimate. */
+    private static Double scoreStddev(Stat stat, Double meanScore) {
+        if (stat.scored < 2 || meanScore == null) {
+            return null;
+        }
+        double variance = (stat.scoreSqSum - stat.scored * meanScore * meanScore) / (stat.scored - 1);
+        if (variance < 0) {
+            variance = 0;
+        }
+        return Math.sqrt(variance);
+    }
+
+    /** Normal 95% confidence interval of the mean score, clamped to the metric's [0,1] range. */
+    private static List<Double> scoreInterval(Stat stat, Double meanScore) {
+        Double stddev = scoreStddev(stat, meanScore);
+        if (stddev == null || meanScore == null) {
+            return null;
+        }
+        double margin = 1.959963984540054 * stddev / Math.sqrt(stat.scored);
+        return List.of(
+                Math.max(0.0, meanScore - margin),
+                Math.min(1.0, meanScore + margin));
+    }
+
     private static int intValue(Object value) {
         return value instanceof Number number ? number.intValue() : 0;
     }
@@ -117,6 +150,7 @@ public final class MetricSummary {
         private int notEvaluated;
         private int scored;
         private double scoreSum;
+        private double scoreSqSum;
         private long inputTokens;
         private long outputTokens;
         private double costUsd;

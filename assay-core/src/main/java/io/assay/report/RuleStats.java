@@ -45,6 +45,10 @@ public final class RuleStats {
             row.put("evaluated", stat.evaluated);
             row.put("passed", stat.passed);
             row.put("pass_rate", stat.evaluated == 0 ? null : (double) stat.passed / stat.evaluated);
+            double[] interval = RunMetrics.wilson(stat.passed, stat.evaluated);
+            row.put(
+                    "confidence_95",
+                    stat.evaluated == 0 ? null : List.of(interval[0], interval[1]));
             row.put("missing", Math.max(0, caseCount - stat.evaluated));
             rows.put(entry.getKey(), row);
         }

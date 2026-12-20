@@ -7,6 +7,7 @@ import io.assay.engine.CostEstimator;
 import io.assay.evolve.EvolutionEngine;
 import io.assay.json.Json;
 import io.assay.model.EvalCase;
+import io.assay.model.Values;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,6 +54,7 @@ public final class CompareEngine {
         Map<String, Object> baselineMetrics = EvolutionEngine.summarizeMetrics(baselineSummary, List.of());
         Map<String, Object> candidateMetrics = EvolutionEngine.summarizeMetrics(candidateSummary, List.of());
         Map<String, Object> transitions = EvolutionEngine.compareCases(cases, baselineSummary, candidateSummary);
+        Map<String, Object> statistics = statistics(transitions, baselineMetrics, candidateMetrics);
         Map<String, Object> scenarios = scenarioSlices(cases, baselineResults, candidateResults);
         Map<String, Object> rules = compareRules(
                 asMap(baselineMetrics.get("rule_stats")), asMap(candidateMetrics.get("rule_stats")));
@@ -78,6 +80,7 @@ public final class CompareEngine {
         report.put("candidate", runView(candidateName, candidateSummary, candidateMetrics));
         report.put("deltas", deltas);
         report.put("transitions", transitions);
+        report.put("statistics", statistics);
         report.put("regressions", transitions.get("regressed"));
         report.put("scenarios", scenarios);
         report.put("rules", rules);
@@ -86,6 +89,55 @@ public final class CompareEngine {
         report.put("gate", outcome.toJson());
         report.put("gate_config", effectiveGate.toJson());
         return report;
+    }
+
+    /**
+     * Paired significance evidence: McNemar's exact binomial test on discordant cases.
+     *
+     * <p>Only cases that changed verdict (regressed or recovered) carry information about whether
+     * the candidate differs from the baseline; stable passes and persistent failures cancel out.
+     * The exact two-sided binomial p-value avoids a chi-square approximation for small samples.
+     */
+    private static Map<String, Object> statistics(
+            Map<String, Object> transitions,
+            Map<String, Object> baselineMetrics,
+            Map<String, Object> candidateMetrics) {
+        int regressed = asList(transitions.get("regressed")).size();
+        int recovered = asList(transitions.get("recovered")).size();
+        int discordant = regressed + recovered;
+        Double pValue = discordant == 0 ? null : mcnemarExactP(regressed, recovered);
+        Map<String, Object> statistics = new LinkedHashMap<>();
+        statistics.put(
+                "paired_cases",
+                Values.numberAsInt(transitions.getOrDefault("compared_case_count", 0)));
+        statistics.put("discordant_pairs", discordant);
+        statistics.put("regressed", regressed);
+        statistics.put("recovered", recovered);
+        statistics.put("mcnemar_p_value", pValue);
+        statistics.put("significant_at_0_05", pValue == null ? null : pValue < 0.05);
+        statistics.put("baseline_hard_pass_rate", baselineMetrics.get("hard_pass_rate"));
+        statistics.put("candidate_hard_pass_rate", candidateMetrics.get("hard_pass_rate"));
+        statistics.put("baseline_confidence_95", baselineMetrics.get("hard_pass_rate_confidence_95"));
+        statistics.put("candidate_confidence_95", candidateMetrics.get("hard_pass_rate_confidence_95"));
+        return statistics;
+    }
+
+    /** Exact two-sided McNemar p-value from the counts of the two discordant directions. */
+    public static double mcnemarExactP(int regressed, int recovered) {
+        int n = regressed + recovered;
+        if (n == 0) {
+            return 1.0;
+        }
+        int tailCount = Math.min(regressed, recovered);
+        double term = Math.pow(0.5, n);
+        double tail = 0;
+        for (int k = 0; k <= tailCount; k++) {
+            if (k > 0) {
+                term *= (double) (n - k + 1) / k;
+            }
+            tail += term;
+        }
+        return Math.min(1.0, 2 * tail);
     }
 
     private static Map<String, Object> runView(

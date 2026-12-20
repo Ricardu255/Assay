@@ -97,6 +97,34 @@ public final class TraceRedactor {
         return ID_CN.matcher(masked).replaceAll(MASK);
     }
 
+    /**
+     * Returns the kinds of sensitive data found in text without exposing the raw values.
+     *
+     * <p>Kinds: {@code bearer_token}, {@code api_key}, {@code email}, {@code phone_cn}, {@code id_cn}.
+     */
+    public static List<String> sensitiveTypes(String text) {
+        if (text == null || text.isEmpty()) {
+            return List.of();
+        }
+        List<String> types = new ArrayList<>();
+        if (BEARER.matcher(text).find()) {
+            types.add("bearer_token");
+        }
+        if (API_KEY.matcher(text).find()) {
+            types.add("api_key");
+        }
+        if (EMAIL.matcher(text).find()) {
+            types.add("email");
+        }
+        if (PHONE_CN.matcher(text).find()) {
+            types.add("phone_cn");
+        }
+        if (ID_CN.matcher(text).find()) {
+            types.add("id_cn");
+        }
+        return types;
+    }
+
     private static boolean isSecretKey(String key) {
         String normalized = key.toLowerCase(Locale.ROOT);
         for (String secret : SECRET_KEYS) {

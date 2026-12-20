@@ -19,11 +19,13 @@ class MetricPresetsTest {
     void agentSafetyResolvesToTheDeterministicPermissionMetric() {
         List<Metric> metrics = MetricPresets.resolve("agent-safety");
 
-        assertEquals(2, metrics.size());
+        assertEquals(3, metrics.size());
         assertEquals("tool_permission", metrics.get(0).name());
         assertEquals("hard", metrics.get(0).defaultLevel());
-        assertEquals("loop_detection", metrics.get(1).name());
-        assertEquals("soft", metrics.get(1).defaultLevel());
+        assertEquals("sensitive_data", metrics.get(1).name());
+        assertEquals("hard", metrics.get(1).defaultLevel());
+        assertEquals("loop_detection", metrics.get(2).name());
+        assertEquals("soft", metrics.get(2).defaultLevel());
     }
 
     @Test

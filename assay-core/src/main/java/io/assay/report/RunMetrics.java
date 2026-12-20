@@ -125,6 +125,9 @@ public final class RunMetrics {
         outcome.put("hard_pass_rate", ratio(hardPasses, caseCount));
         outcome.put("hard_pass_rate_confidence_95",
                 caseCount == 0 ? null : List.of(interval[0], interval[1]));
+        Map<String, Object> scenario = scenarioSummary(rows);
+        outcome.put("scenario_count", scenario.get("scenario_count"));
+        outcome.put("macro_hard_pass_rate", scenario.get("macro_hard_pass_rate"));
         outcome.put("soft_warnings", softWarnings);
         outcome.put("cases_with_soft_warnings", casesWithSoftWarnings);
         outcome.put("execution_errors", executionErrors);
@@ -153,12 +156,108 @@ public final class RunMetrics {
         efficiency.put("output_tokens", distribution(outputTokens, caseCount));
         efficiency.put("total_tokens", distribution(totalTokens, caseCount));
         efficiency.put("cost_usd", distribution(costs, caseCount));
+        efficiency.put("per_success", successEfficiency(rows, hardPasses));
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("outcome", outcome);
         summary.put("behavior", behavior);
         summary.put("efficiency", efficiency);
+        summary.put("reliability", reliability(rows));
         return summary;
+    }
+
+    /** Case-weighted (micro) is in outcome; this adds the equal-scenario macro pass rate. */
+    private static Map<String, Object> scenarioSummary(List<Object> rows) {
+        Map<String, int[]> counts = new LinkedHashMap<>();
+        for (Object rawResult : rows) {
+            Map<String, Object> result = asMap(rawResult);
+            Map<String, Object> evalCase = asMap(result.get("case"));
+            String scenario = Values.trimmedText(evalCase.get("scenario"));
+            if (scenario.isEmpty()) {
+                scenario = "default";
+            }
+            int[] pair = counts.computeIfAbsent(scenario, ignored -> new int[2]);
+            pair[0]++;
+            if (Boolean.TRUE.equals(result.get("hard_pass"))) {
+                pair[1]++;
+            }
+        }
+        double sum = 0;
+        for (int[] pair : counts.values()) {
+            sum += (double) pair[1] / pair[0];
+        }
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("scenario_count", counts.size());
+        summary.put("macro_hard_pass_rate", counts.isEmpty() ? null : sum / counts.size());
+        return summary;
+    }
+
+    /** Cost and Token totals divided by hard passes, plus P95 latency over successful cases. */
+    private static Map<String, Object> successEfficiency(List<Object> rows, int hardPasses) {
+        List<Double> tokens = new ArrayList<>();
+        List<Double> costs = new ArrayList<>();
+        List<Double> successLatencies = new ArrayList<>();
+        for (Object rawResult : rows) {
+            Map<String, Object> result = asMap(rawResult);
+            Map<String, Object> trace = result.get("trace") instanceof Map<?, ?>
+                    ? asMap(result.get("trace"))
+                    : Map.of();
+            Double total = traceMetric(trace, "total_tokens");
+            if (total == null) {
+                Double input = traceMetric(trace, "input_tokens");
+                Double output = traceMetric(trace, "output_tokens");
+                total = input != null && output != null ? input + output : null;
+            }
+            addIfPresent(tokens, total);
+            addIfPresent(costs, traceMetric(trace, "cost_usd"));
+            if (Boolean.TRUE.equals(result.get("hard_pass"))) {
+                addIfPresent(successLatencies, traceMetric(trace, "latency_ms"));
+            }
+        }
+        Double tokenTotal = sumFinite(tokens);
+        Double costTotal = sumFinite(costs);
+        Map<String, Object> perSuccess = new LinkedHashMap<>();
+        perSuccess.put("hard_passes", hardPasses);
+        perSuccess.put(
+                "tokens_per_success",
+                hardPasses > 0 && tokenTotal != null ? tokenTotal / hardPasses : null);
+        perSuccess.put(
+                "cost_per_success_usd",
+                hardPasses > 0 && costTotal != null ? costTotal / hardPasses : null);
+        perSuccess.put("p95_latency_success_ms", aggregate(successLatencies, "p95"));
+        perSuccess.put("success_latency_samples", successLatencies.size());
+        return perSuccess;
+    }
+
+    /** Quantifies repeat-run agreement for cases that requested consistency checks. */
+    private static Map<String, Object> reliability(List<Object> rows) {
+        int checked = 0;
+        int inconsistent = 0;
+        for (Object rawResult : rows) {
+            Map<String, Object> result = asMap(rawResult);
+            Map<String, Object> evalCase = asMap(result.get("case"));
+            Map<String, Object> metadata = asMap(evalCase.get("metadata"));
+            boolean requested = Boolean.TRUE.equals(metadata.get("consistency_check"))
+                    || Values.toInt(metadata.get("consistency_runs"), 1) > 1;
+            if (!requested) {
+                continue;
+            }
+            checked++;
+            for (Object rawCheck : asList(result.get("checks"))) {
+                Map<String, Object> check = asMap(rawCheck);
+                if ("consistency".equals(check.get("layer")) && !Boolean.TRUE.equals(check.get("passed"))) {
+                    inconsistent++;
+                    break;
+                }
+            }
+        }
+        Map<String, Object> reliability = new LinkedHashMap<>();
+        reliability.put("consistency_checked_cases", checked);
+        reliability.put("inconsistent_cases", inconsistent);
+        reliability.put(
+                "consistency_rate",
+                checked == 0 ? null : (double) (checked - inconsistent) / checked);
+        return reliability;
     }
 
     /**

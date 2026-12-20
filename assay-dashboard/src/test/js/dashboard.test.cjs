@@ -328,12 +328,14 @@ test("Compare view model extracts transitions, scenario slices and critical regr
     scenarios: { routing: { case_count: 2, baseline_hard_pass_rate: 1, candidate_hard_pass_rate: 0.5,
       hard_pass_rate_delta: -0.5, regressions: 1, critical_regressions: 1 } },
     rules: { route: { baseline: { pass_rate: 1 }, candidate: { pass_rate: 0.5 }, pass_rate_delta: -0.5 } },
+    statistics: { paired_cases: 4, discordant_pairs: 1, regressed: 1, recovered: 0, mcnemar_p_value: 1, significant_at_0_05: false },
     regressions: [{ case_id: "C1", critical: true }]
   });
   assert.equal(view.status, "block");
   assert.equal(view.kpis.candidatePassRate, 0.75);
   assert.equal(view.kpis.regressed, 1);
   assert.equal(view.kpis.criticalRegressions, 1);
+  assert.equal(view.statistics.mcnemar_p_value, 1);
   assert.deepEqual(view.transitionSegments.map((segment) => [segment.label, segment.value]),
     [["回归", 1], ["稳定通过", 3]]);
   assert.equal(view.scenarios[0].name, "routing");
