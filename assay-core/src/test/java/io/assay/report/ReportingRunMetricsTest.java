@@ -53,7 +53,17 @@ class ReportingRunMetricsTest {
         String report = Files.readString(outputDir.resolve("report.md"));
         assertTrue(report.contains("## Run metrics"), report);
         assertTrue(report.contains("Hard pass rate: 1/1 (100.0%"), report);
+        assertTrue(report.contains("Macro pass rate: 100.0%"), report);
+        assertTrue(report.contains("Consistency: 0 repeated-run case(s)"), report);
+        assertTrue(report.contains("Per success: tokens 120.0"), report);
         assertTrue(report.contains("| Latency (ms) | 1/1 |"), report);
         assertTrue(report.contains("| Cost (USD) | 1/1 |"), report);
+
+        Map<String, Object> scenarioStats =
+                Json.parseObject(Files.readString(outputDir.resolve("scenario_stats.json")));
+        Map<?, ?> scenario = (Map<?, ?>) ((Map<?, ?>) scenarioStats.get("scenarios")).get("smoke");
+        assertEquals(150.0, ((Number) scenario.get("mean_latency_ms")).doubleValue(), 1e-9);
+        assertEquals(120.0, ((Number) scenario.get("mean_total_tokens")).doubleValue(), 1e-9);
+        assertEquals(0.001, ((Number) scenario.get("mean_cost_usd")).doubleValue(), 1e-9);
     }
 }

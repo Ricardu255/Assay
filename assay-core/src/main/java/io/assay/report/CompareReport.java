@@ -67,6 +67,28 @@ public final class CompareReport {
                 baselineEstimated, estimated, Kind.USD));
         lines.add("");
 
+        Map<String, Object> statistics = asMap(report.get("statistics"));
+        if (!statistics.isEmpty()) {
+            lines.add("## Statistical significance");
+            lines.add("");
+            lines.add("- Paired cases: " + integer(statistics.get("paired_cases"))
+                    + "; discordant pairs: " + integer(statistics.get("discordant_pairs"))
+                    + " (" + integer(statistics.get("regressed")) + " regressed, "
+                    + integer(statistics.get("recovered")) + " recovered)");
+            if (statistics.get("mcnemar_p_value") instanceof Number pValue) {
+                lines.add("- McNemar exact two-sided p: "
+                        + String.format(Locale.ROOT, "%.4f", pValue.doubleValue())
+                        + " (" + (Boolean.TRUE.equals(statistics.get("significant_at_0_05"))
+                                ? "significant" : "not significant") + " at 0.05)");
+            } else {
+                lines.add("- McNemar exact two-sided p: " + DASH + " (no discordant pairs)");
+            }
+            lines.add("- Baseline 95% CI: " + intervalText(statistics.get("baseline_confidence_95"))
+                    + "; candidate 95% CI: "
+                    + intervalText(statistics.get("candidate_confidence_95")));
+            lines.add("");
+        }
+
         lines.add("## Gate findings");
         lines.add("");
         List<Object> violations = asList(gate.get("violations"));
@@ -331,6 +353,13 @@ public final class CompareReport {
 
     private static String percent(Object value) {
         return value instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH;
+    }
+
+    private static String intervalText(Object value) {
+        if (value instanceof List<?> bounds && bounds.size() == 2) {
+            return percent(bounds.get(0)) + "–" + percent(bounds.get(1));
+        }
+        return DASH;
     }
 
     private static String signedPercent(Object value) {

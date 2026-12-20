@@ -214,6 +214,7 @@
       candidate,
       deltas,
       transitions,
+      statistics: object(source.statistics),
       regressions,
       scenarios,
       rules,

@@ -2,6 +2,7 @@ package io.assay.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import java.util.List;
@@ -31,6 +32,13 @@ class MetricSummaryTest {
         assertEquals(1, intOf(permission.get("passed")));
         assertEquals(0.5, (double) permission.get("pass_rate"));
         assertEquals(0.6, (double) permission.get("mean_score"), 1e-9);
+        assertEquals(0.424264, (double) permission.get("score_stddev"), 1e-5);
+        List<?> rateInterval = (List<?>) permission.get("pass_rate_confidence_95");
+        assertEquals(2, rateInterval.size());
+        List<?> scoreInterval = (List<?>) permission.get("score_confidence_95");
+        assertEquals(2, scoreInterval.size());
+        assertTrue(((Number) scoreInterval.get(0)).doubleValue() < 0.6);
+        assertTrue(((Number) scoreInterval.get(1)).doubleValue() > 0.6);
 
         Map<String, Object> completion = map(summary.get("task_completion"));
         assertEquals(0, intOf(completion.get("evaluated")));

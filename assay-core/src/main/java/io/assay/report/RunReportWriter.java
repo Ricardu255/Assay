@@ -95,6 +95,9 @@ final class RunReportWriter {
                     "hard_passes", Boolean.TRUE.equals(result.get("hard_pass")) ? 1 : 0, Integer::sum);
             stats.merge("soft_warnings", intValue(result.get("soft_warning_count")), Integer::sum);
         }
+        details.scenarioResults.computeIfAbsent(scenario, key -> new ArrayList<>()).add(result);
+        details.targetScenarioResults.computeIfAbsent(target + "|" + scenario, key -> new ArrayList<>())
+                .add(result);
 
         List<Map<String, Object>> failed = failedChecks(result);
         if (!failed.isEmpty()) {
@@ -213,6 +216,8 @@ final class RunReportWriter {
         report.add("- Hard pass rate: " + intValue(outcome.get("hard_passes")) + "/" + cases + " ("
                 + (rate instanceof Number number ? Fmt.percent1(number.doubleValue()) : DASH)
                 + ", 95% CI " + interval(outcome.get("hard_pass_rate_confidence_95")) + ")");
+        report.add("- Macro pass rate: " + rateText(outcome.get("macro_hard_pass_rate"))
+                + " across " + intValue(outcome.get("scenario_count")) + " scenario(s)");
         report.add("- Soft warnings: " + intValue(outcome.get("soft_warnings")) + " across "
                 + intValue(outcome.get("cases_with_soft_warnings")) + " case(s)");
         Object errorRate = outcome.get("execution_error_rate");
@@ -225,6 +230,14 @@ final class RunReportWriter {
                 + intValue(behavior.get("cases_with_event_errors")) + " case(s), retry events: "
                 + intValue(behavior.get("retry_events")) + " across "
                 + intValue(behavior.get("cases_with_retries")) + " case(s)");
+        Map<String, Object> reliability = asMap(runMetrics.get("reliability"));
+        report.add("- Consistency: " + intValue(reliability.get("consistency_checked_cases"))
+                + " repeated-run case(s), " + intValue(reliability.get("inconsistent_cases"))
+                + " inconsistent (" + rateText(reliability.get("consistency_rate")) + ")");
+        Map<String, Object> perSuccess = asMap(efficiency.get("per_success"));
+        report.add("- Per success: tokens " + number(perSuccess.get("tokens_per_success"), "%.1f")
+                + ", cost USD " + number(perSuccess.get("cost_per_success_usd"), "%.5f")
+                + ", P95 latency " + number(perSuccess.get("p95_latency_success_ms"), "%.1f") + " ms");
         report.add("");
         report.add("| Metric | Samples | Mean | P50 | P95 | P99 | Max | Total |");
         report.add("|---|---:|---:|---:|---:|---:|---:|---:|");
@@ -281,12 +294,13 @@ final class RunReportWriter {
             Map<String, Object> row = new LinkedHashMap<>(stats);
             row.put("hard_pass_rate", rate);
             row.put("confidence_95", List.of(interval[0], interval[1]));
+            attachSliceMetrics(row, details.scenarioResults.get(entry.getKey()));
             scenarios.put(entry.getKey(), row);
             report.add(
                     "- `" + entry.getKey() + "`: " + stats.get("hard_passes") + "/" + stats.get("cases")
                             + " (" + Fmt.percent1(rate) + ", 95% CI " + Fmt.percent1(interval[0])
                             + "–" + Fmt.percent1(interval[1]) + "), soft warnings "
-                            + stats.get("soft_warnings"));
+                            + stats.get("soft_warnings") + sliceSummary(row));
         }
         details.scenarioOutput.put("scenarios", scenarios);
 
@@ -298,9 +312,38 @@ final class RunReportWriter {
             Map<String, Object> row = new LinkedHashMap<>(stats);
             row.put("hard_pass_rate", (double) stats.get("hard_passes") / stats.get("cases"));
             row.put("confidence_95", List.of(interval[0], interval[1]));
+            attachSliceMetrics(row, details.targetScenarioResults.get(entry.getKey()));
             targetScenarios.put(entry.getKey(), row);
         }
         details.scenarioOutput.put("target_scenarios", targetScenarios);
+    }
+
+    private static void attachSliceMetrics(Map<String, Object> row, List<Object> results) {
+        if (results == null || results.isEmpty()) {
+            return;
+        }
+        Map<String, Object> slice = RunMetrics.summarize(results);
+        Map<String, Object> behavior = asMap(slice.get("behavior"));
+        Map<String, Object> efficiency = asMap(slice.get("efficiency"));
+        Map<String, Object> reliability = asMap(slice.get("reliability"));
+        row.put("mean_latency_ms", asMap(behavior.get("latency_ms")).get("mean"));
+        row.put("p95_latency_ms", asMap(behavior.get("latency_ms")).get("p95"));
+        row.put("mean_steps", asMap(behavior.get("steps")).get("mean"));
+        row.put("mean_total_tokens", asMap(efficiency.get("total_tokens")).get("mean"));
+        row.put("mean_cost_usd", asMap(efficiency.get("cost_usd")).get("mean"));
+        row.put("tool_error_rate", behavior.get("tool_error_rate"));
+        row.put("consistency_rate", reliability.get("consistency_rate"));
+    }
+
+    private static String sliceSummary(Map<String, Object> row) {
+        StringBuilder text = new StringBuilder();
+        if (row.get("mean_latency_ms") instanceof Number latency) {
+            text.append(", mean latency ").append(number(latency, "%.1f")).append(" ms");
+        }
+        if (row.get("tool_error_rate") instanceof Number errorRate) {
+            text.append(", tool error rate ").append(Fmt.percent1(errorRate.doubleValue()));
+        }
+        return text.toString();
     }
 
     private static void appendMultiAgent(
@@ -368,6 +411,8 @@ final class RunReportWriter {
         private final Map<String, Integer> moduleCounts = new LinkedHashMap<>();
         private final Map<String, Map<String, Integer>> scenarioStats = new LinkedHashMap<>();
         private final Map<String, Map<String, Integer>> targetScenarioStats = new LinkedHashMap<>();
+        private final Map<String, List<Object>> scenarioResults = new LinkedHashMap<>();
+        private final Map<String, List<Object>> targetScenarioResults = new LinkedHashMap<>();
         private final List<Map<String, Object>> reviewRows = new ArrayList<>();
         private final List<Map<String, Object>> fewShotRows = new ArrayList<>();
         private final List<String> failures = new ArrayList<>();

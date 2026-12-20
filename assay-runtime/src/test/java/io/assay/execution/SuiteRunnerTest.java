@@ -93,7 +93,7 @@ class SuiteRunnerTest {
 
         List<?> results = (List<?>) execution.summary().get("results");
         List<?> metrics = (List<?>) asMap(results.get(0)).get("metrics");
-        assertEquals(2, metrics.size());
+        assertEquals(3, metrics.size());
     }
 
     @Test

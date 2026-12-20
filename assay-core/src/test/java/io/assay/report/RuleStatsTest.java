@@ -2,6 +2,7 @@ package io.assay.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import java.util.List;
@@ -24,6 +25,10 @@ class RuleStatsTest {
         assertEquals(1, route.get("passed"));
         assertEquals(0.5, route.get("pass_rate"));
         assertEquals(1, route.get("missing"));
+        List<?> interval = (List<?>) route.get("confidence_95");
+        assertEquals(2, interval.size());
+        assertTrue(((Number) interval.get(0)).doubleValue() < 0.5);
+        assertTrue(((Number) interval.get(1)).doubleValue() > 0.5);
 
         Map<String, Object> tone = row(results, "tone");
         assertEquals("soft", tone.get("level"));
